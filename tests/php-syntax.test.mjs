@@ -41,6 +41,13 @@ test("production adapter settings only store a strong client secret and an exact
   assert.match(adapter, /EPIC_ADMIN_DASHBOARD_CALLBACK/);
 });
 
+test("dashboard shipment search resolves an exact ViettelPost tracking code", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  assert.match(adapter, /private static function shipment_list_item\( \$order \)/);
+  assert.match(adapter, /preg_match\( '\/\^\[A-Z0-9-\]\{4,50\}\$\/', \$tracking_lookup \)/);
+  assert.match(adapter, /'key' => Epic_VTP_Order_Meta_Box::META_ORDER_NUMBER, 'value' => \$tracking_lookup/);
+});
+
 test("WordPress adapter uses the existing product review store", () => {
   const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
   const reviewsPlugin = new URL("../../wordpress-plugins/epic-product-reviews/includes/class-store.php", import.meta.url);
