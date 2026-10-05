@@ -21,3 +21,16 @@ export function localToday(timeZone = "Asia/Ho_Chi_Minh", now = new Date()) {
   const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
   return `${values.year}-${values.month}-${values.day}`;
 }
+
+export function overviewPresetRange(preset, today) {
+  const date = parseIsoDate(today);
+  if (!date) throw new Error("Enter a valid date for the reporting period.");
+  const to = date.toISOString().slice(0, 10);
+  if (preset === "today") return { from: to, to };
+  if (preset === "month") return { from: `${to.slice(0, 7)}-01`, to };
+  if (preset === "last7") {
+    date.setUTCDate(date.getUTCDate() - 6);
+    return { from: date.toISOString().slice(0, 10), to };
+  }
+  throw new Error("Choose a supported reporting period.");
+}
