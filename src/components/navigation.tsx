@@ -103,14 +103,14 @@ export function Navigation() {
 
   return <>
     <div className={`navigation-area${collapsed ? " is-collapsed" : ""}`}>
-      <nav className="nav-groups" aria-label="Điều hướng chính">
+      <nav id="primary-navigation" className="nav-groups" aria-label="Điều hướng chính">
         {groups.map((group) => <section className="nav-group" key={group.label}>
           <h2 className="nav-label">{group.label}</h2>
           {group.ids.map((id) => { const item = modules.find((entry) => entry.id === id)!; return <NavLink key={id} item={item} active={activeId === item.id} />; })}
         </section>)}
       </nav>
-      <button className="nav-collapse" type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? "Mở rộng điều hướng" : "Thu gọn điều hướng"} title={collapsed ? "Mở rộng" : "Thu gọn"}><ChevronDown size={16} aria-hidden="true" /></button>
     </div>
+    <button className="nav-collapse" type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? "Mở rộng điều hướng" : "Thu gọn điều hướng"} aria-expanded={!collapsed} aria-controls="primary-navigation" title={collapsed ? "Mở rộng" : "Thu gọn"}><ChevronDown size={16} aria-hidden="true" /></button>
     <nav className="mobile-tabs" aria-label="Điều hướng nhanh">
       {(["overview", "orders", "shipments"] as const).map((id) => { const item = modules.find((entry) => entry.id === id)!; return <NavLink key={id} item={item} active={activeId === id} compact />; })}
       <button className={`nav-link nav-link-compact${moreOpen ? " is-active" : ""}`} type="button" onClick={() => setMoreOpen((value) => !value)} aria-expanded={moreOpen}><Menu size={18} aria-hidden="true" /><span>Thêm</span></button>
