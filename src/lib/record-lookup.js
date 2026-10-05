@@ -1,6 +1,7 @@
 const ORDER_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ORDER_CODE_RE = new RegExp(`^(?:EPIC-)?[${ORDER_ALPHABET}]{6}$`, "i");
 const TRACKING_RE = /^[A-Za-z0-9-]{4,50}$/;
+const TRACKING_NUMERIC_MIN = 8;
 
 /**
  * @param {string} raw
@@ -19,9 +20,9 @@ export function detectRecordCode(raw) {
   if (ORDER_CODE_RE.test(value)) {
     return { kind: "order", value: `EPIC-${value.toUpperCase()}` };
   }
-  if (!value.includes(" ") && TRACKING_RE.test(value) && /\d/.test(value)) {
-    return { kind: "shipment", value: value.toUpperCase() };
-  }
+  const looksLikeTracking = !value.includes(" ") && TRACKING_RE.test(value) && /\d/.test(value)
+    && (/[A-Za-z-]/.test(value) || value.length >= TRACKING_NUMERIC_MIN);
+  if (looksLikeTracking) return { kind: "shipment", value: value.toUpperCase() };
   return { kind: null, value };
 }
 

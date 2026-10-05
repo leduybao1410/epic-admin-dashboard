@@ -11,12 +11,15 @@ test("detects order codes with and without the EPIC- prefix", () => {
 test("detects shipment tracking codes with a digit and no spaces", () => {
   assert.deepEqual(detectRecordCode("VTP123456789"), { kind: "shipment", value: "VTP123456789" });
   assert.deepEqual(detectRecordCode("vtp-123-456"), { kind: "shipment", value: "VTP-123-456" });
+  assert.deepEqual(detectRecordCode("VTP123"), { kind: "shipment", value: "VTP123" });
+  assert.deepEqual(detectRecordCode("3412345678"), { kind: "shipment", value: "3412345678" });
 });
 
 test("does not treat page-name queries or ambiguous words as codes", () => {
   assert.deepEqual(detectRecordCode("don hang"), { kind: null, value: "don hang" });
   assert.deepEqual(detectRecordCode("orders"), { kind: null, value: "orders" });
   assert.deepEqual(detectRecordCode("EPIC-000000"), { kind: null, value: "EPIC-000000" });
+  assert.deepEqual(detectRecordCode("1234"), { kind: null, value: "1234" });
   assert.deepEqual(detectRecordCode(""), { kind: null, value: "" });
 });
 

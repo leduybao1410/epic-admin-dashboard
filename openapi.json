@@ -536,6 +536,7 @@
           {
             "in": "query",
             "name": "search",
+            "description": "Free-text search. For `orders`, an `EPIC-` order code is decoded to its order (single row). For `shipments`, an exact ViettelPost waybill (`_vtp_order_number`) returns the matching shipment(s), otherwise falls through to order name/email search. For `products`, matches name or SKU.",
             "schema": {
               "type": "string"
             }

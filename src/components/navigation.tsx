@@ -24,9 +24,9 @@ function normalize(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9\s]/g, "");
 }
 
-function NavLink({ item, active, compact = false, onNavigate }: { item: typeof modules[number]; active: boolean; compact?: boolean; onNavigate?: () => void }) {
+function NavLink({ item, active, compact = false, onNavigate, id }: { item: typeof modules[number]; active: boolean; compact?: boolean; onNavigate?: () => void; id?: string }) {
   const Icon = icons[item.id];
-  return <Link href={item.href} onClick={onNavigate} className={`nav-link${active ? " is-active" : ""}${compact ? " nav-link-compact" : ""}`} aria-current={active ? "page" : undefined}>
+  return <Link id={id} href={item.href} onClick={onNavigate} className={`nav-link${active ? " is-active" : ""}${compact ? " nav-link-compact" : ""}`} aria-current={active ? "page" : undefined}>
     <Icon size={18} strokeWidth={1.8} aria-hidden="true" /><span>{item.label}</span>
   </Link>;
 }
@@ -47,10 +47,11 @@ export function Navigation() {
   const lookupLoading = Boolean(detected.kind) && !lookupReady;
   const lookupResults = useMemo(() => (lookupReady && lookup ? lookup.results : []), [lookupReady, lookup]);
   const options = useMemo(() => [
-    ...lookupResults.map((result) => ({ key: `record:${result.href}`, href: result.href })),
-    ...matches.map((item) => ({ key: `module:${item.id}`, href: item.href })),
+    ...lookupResults.map((result, index) => ({ key: `record:${result.href}`, href: result.href, domId: `launcher-record-${index}` })),
+    ...matches.map((item) => ({ key: `module:${item.id}`, href: item.href, domId: `launcher-module-${item.id}` })),
   ], [lookupResults, matches]);
   const activeOptionKey = options.find((option) => option.key === activeOption)?.key ?? options[0]?.key;
+  const activeOptionDomId = options.find((option) => option.key === activeOptionKey)?.domId;
 
   useEffect(() => {
     if (!detected.kind) return;
@@ -120,17 +121,17 @@ export function Navigation() {
       <Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="launcher-dialog" aria-describedby={undefined}>
         <Dialog.Title className="sr-only">Đi tới khu vực</Dialog.Title>
         <div className="launcher-search"><Search size={18} aria-hidden="true" /><input ref={searchRef} aria-label="Tìm khu vực hoặc mã đơn/vận đơn" placeholder="Tìm trang quản trị hoặc mã đơn/vận đơn…" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onLauncherKeyDown} /><kbd>ESC</kbd></div>
-        <div className="launcher-results" role="listbox" aria-label="Khu vực quản trị">
+        <div className="launcher-results" role="listbox" aria-label="Khu vực quản trị" aria-activedescendant={activeOptionDomId}>
           {lookupResults.length > 0 && <div className="launcher-section">
             <h3 className="launcher-section-label">Đi tới bản ghi</h3>
-            {lookupResults.map((result) => <button key={result.href} type="button" role="option" aria-selected={activeOptionKey === `record:${result.href}`} className={`nav-link launcher-record${activeOptionKey === `record:${result.href}` ? " is-active" : ""}`} onClick={() => openLookup(result.href)} onMouseEnter={() => setActiveOption(`record:${result.href}`)}>
+            {lookupResults.map((result, index) => <button key={result.href} id={`launcher-record-${index}`} type="button" role="option" aria-selected={activeOptionKey === `record:${result.href}`} className={`nav-link launcher-record${activeOptionKey === `record:${result.href}` ? " is-active" : ""}`} onClick={() => openLookup(result.href)} onMouseEnter={() => setActiveOption(`record:${result.href}`)}>
               {result.kind === "order" ? <ShoppingBag size={18} strokeWidth={1.8} aria-hidden="true" /> : <Truck size={18} strokeWidth={1.8} aria-hidden="true" />}
               <span className="launcher-record-text"><strong>{result.label}</strong>{result.sublabel && <small>{result.sublabel}</small>}</span>
             </button>)}
           </div>}
           {lookupLoading && <p className="launcher-hint" aria-live="polite">Đang kiểm tra mã…</p>}
           {lookupReady && lookupResults.length === 0 && <p className="launcher-hint" aria-live="polite">Không tìm thấy đơn/vận đơn cho “{query.trim()}”.</p>}
-          {matches.map((item) => <NavLink key={item.id} item={item} active={activeId === item.id || activeOptionKey === `module:${item.id}`} onNavigate={() => setLauncherOpen(false)} />)}
+          {matches.map((item) => <NavLink key={item.id} id={`launcher-module-${item.id}`} item={item} active={activeId === item.id || activeOptionKey === `module:${item.id}`} onNavigate={() => setLauncherOpen(false)} />)}
           {matches.length === 0 && !detected.kind && <p className="empty-state">Không tìm thấy khu vực phù hợp.</p>}
         </div>
       </Dialog.Content></Dialog.Portal>
