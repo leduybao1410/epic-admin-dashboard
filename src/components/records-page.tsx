@@ -8,7 +8,7 @@ import { validateLeadDeletion } from "@/lib/business-workflows.js";
 import { columnsForResource, readVisibleColumns, recordViews, writeVisibleColumns } from "@/lib/record-views.js";
 import { appendProductRow, setProductTranslation, updateProductRow } from "@/lib/product-editor.js";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
 
 type RecordRow = Record<string, unknown>;
 type PageResult = { items?: RecordRow[]; total?: number | null; partial?: boolean };
@@ -260,7 +260,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
     <section className="card records-card">
       <div className="toolbar records-toolbar"><form onSubmit={submitSearch} style={{ display: "flex", gap: 8, width: "100%", flexWrap: "wrap" }}><label htmlFor="record-search" className="sr-only">Tìm kiếm</label><input id="record-search" className="search-input" value={query} onChange={(event) => { setQuery(event.target.value); queryRef.current = event.target.value; }} placeholder="Tìm theo tên, mã hoặc email…"/>{statusChoices[module] && <><label htmlFor="record-status" className="sr-only">Lọc trạng thái</label><select id="record-status" className="search-input" value={statusFilter} onChange={(event) => { const value = event.target.value; setStatusFilter(value); setPage(1); writeListUrl(1, value, queryRef.current, true); void load(1, value); }}><option value="">Tất cả trạng thái</option>{statusChoices[module].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></>}<button className="quiet-button" type="submit">Tìm kiếm</button></form><span className="muted" aria-live="polite">{busy ? "Đang tải…" : data?.total == null ? `${data?.items?.length ?? 0} bản ghi` : `${data.total.toLocaleString("vi-VN")} bản ghi`}</span><details className="column-menu"><summary aria-label="Chọn cột hiển thị">Cột</summary><fieldset><legend>Cột hiển thị</legend>{keys.map((key) => <label key={key}><input type="checkbox" checked={visibleKeys.includes(key)} disabled={visibleKeys.length === 1 && visibleKeys.includes(key)} onChange={(event) => { const next = event.target.checked ? [...visibleKeys, key] : visibleKeys.filter((column) => column !== key); writeVisibleColumns(window.localStorage, resource, next); setVisibleColumns((current) => ({ ...current, [resource]: next })); }} />{labels[key] || key.replaceAll("_", " ")}</label>)}</fieldset></details></div>
       <div className="table-wrap records-table-wrap"><table><thead><tr>{visibleKeys.map((key) => <th key={key}>{labels[key] || key.replaceAll("_", " ")}</th>)}<th><span className="sr-only">Chi tiết</span></th></tr></thead><tbody>
-        {data?.items?.map((row, index) => <tr key={String(row.id ?? index)}>{visibleKeys.map((key) => <td key={key}>{key === "total" && row.currency ? formatMoney(row[key], row.currency) : formatCell(key, row[key])}</td>)}<td><button className="quiet-button" type="button" onClick={(event) => { triggerRef.current = event.currentTarget; void openRecord(row); }} aria-label={`Xem chi tiết ${row.number || row.title || row.name || row.id || "bản ghi"}`}>Chi tiết</button></td></tr>)}
+        {data?.items?.map((row, index) => <tr key={String(row.id ?? index)}>{visibleKeys.map((key) => { const cell = key === "total" && row.currency ? formatMoney(row[key], row.currency) : formatCell(key, row[key]); const copyable = row[key] != null && row[key] !== "" && ((resource === "orders" && key === "number") || (resource === "products" && key === "sku")); return <td key={key}>{copyable ? <span className="cell-with-copy" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{cell}<CopyValueButton value={String(row[key])} /></span> : cell}</td>; })}<td><button className="quiet-button" type="button" onClick={(event) => { triggerRef.current = event.currentTarget; void openRecord(row); }} aria-label={`Xem chi tiết ${row.number || row.title || row.name || row.id || "bản ghi"}`}>Chi tiết</button></td></tr>)}
         {!busy && !data?.items?.length && <tr><td colSpan={Math.max(1, visibleKeys.length + 1)} className="empty">Chưa có dữ liệu phù hợp.</td></tr>}
       </tbody></table></div>
       <div className="records-mobile-list">{data?.items?.map((row, index) => { const titleKey = visibleKeys.find((key) => ["number", "title", "name", "author"].includes(key) && row[key] != null) ?? visibleKeys[0]; return <button className="record-mobile-card" type="button" key={String(row.id ?? index)} onClick={(event) => { triggerRef.current = event.currentTarget; void openRecord(row); }}><span className="record-mobile-main"><strong>{String(row[titleKey] ?? "Bản ghi")}</strong><small className="record-mobile-subline">{visibleKeys.filter((key) => key !== titleKey).slice(0, 3).map((key) => <span key={key}>{labels[key] || key}: {key === "total" && row.currency ? formatMoney(row[key], row.currency) : formatCell(key, row[key])}</span>)}</small></span><ArrowRight size={17} aria-hidden="true" /></button>; })}{!busy && !data?.items?.length && <p className="empty-state">Chưa có dữ liệu phù hợp.</p>}</div>
@@ -490,4 +490,20 @@ function formatMoney(value: unknown, currency: unknown) {
   const code = typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? currency : "VND";
   try { return new Intl.NumberFormat("vi-VN", { style: "currency", currency: code, maximumFractionDigits: code === "VND" ? 0 : 2 }).format(numeric); }
   catch { return `${numeric.toLocaleString("vi-VN")} ${code}`; }
+}
+
+function CopyValueButton({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(value); }
+    catch {
+      const area = document.createElement("textarea");
+      area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area); area.select();
+      try { document.execCommand("copy"); } finally { document.body.removeChild(area); }
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  }
+  return <button type="button" className="copy-value-button" onClick={() => void copy()} aria-label={`Sao chép ${value}`} title="Sao chép" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 2, border: "none", borderRadius: 4, background: "transparent", color: copied ? "var(--accent, #3b8c4a)" : "var(--muted, #777)", cursor: "pointer", lineHeight: 0 }}>{copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}</button>;
 }
