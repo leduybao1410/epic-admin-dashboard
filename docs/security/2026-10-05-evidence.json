@@ -1,0 +1,398 @@
+{
+  "date": "2026-10-05",
+  "request_count": 22,
+  "requests": [
+    {
+      "id": "ops-login",
+      "method": "GET",
+      "url": "https://ops.epicroastery.coffee/login",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 05 Oct 2026 16:13:59 GMT",
+        "access-control-allow-origin": "*",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "strict-transport-security": "max-age=63072000",
+        "x-frame-options": "DENY",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "same-origin",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "note": "Transcribed from initial curl output; CSP absent."
+    },
+    {
+      "id": "ops-orders",
+      "method": "GET",
+      "url": "https://ops.epicroastery.coffee/api/dashboard/orders",
+      "status": 401,
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "application/json",
+        "date": "Mon, 05 Oct 2026 16:14:33 GMT",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "referrer-policy": "same-origin",
+        "server": "Vercel",
+        "strict-transport-security": "max-age=63072000",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-vercel-cache": "MISS"
+      },
+      "unauthenticated_response": {
+        "error": "Sign in required"
+      },
+      "request_origin": "https://attacker.invalid"
+    },
+    {
+      "id": "ops-page",
+      "method": "GET",
+      "url": "https://ops.epicroastery.coffee/orders",
+      "status": 307,
+      "headers": {
+        "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "content-type": "text/html; charset=utf-8",
+        "date": "Mon, 05 Oct 2026 16:14:32 GMT",
+        "location": "/api/auth/start",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "referrer-policy": "same-origin",
+        "server": "Vercel",
+        "strict-transport-security": "max-age=63072000",
+        "vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-vercel-cache": "MISS"
+      },
+      "request_origin": "https://attacker.invalid"
+    },
+    {
+      "id": "admin-me",
+      "method": "GET",
+      "url": "https://admin.epicroastery.coffee/wp-json/epic-admin/v1/me",
+      "status": 401,
+      "headers": {
+        "x-powered-by": "PHP/8.3.35",
+        "content-type": "application/json; charset=UTF-8",
+        "x-content-type-options": "nosniff",
+        "access-control-expose-headers": "X-WP-Total, X-WP-TotalPages, Link",
+        "access-control-allow-headers": "Authorization, X-WP-Nonce, Content-Disposition, Content-MD5, Content-Type",
+        "access-control-allow-origin": "https://attacker.invalid",
+        "access-control-allow-methods": "OPTIONS, GET, POST, PUT, PATCH, DELETE",
+        "access-control-allow-credentials": "true",
+        "vary": "Origin",
+        "date": "Mon, 05 Oct 2026 16:14:29 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      },
+      "unauthenticated_response": {
+        "code": "not_authenticated",
+        "message": "Administrator sign-in required.",
+        "data": {
+          "status": 401
+        }
+      },
+      "request_origin": "https://attacker.invalid"
+    },
+    {
+      "id": "admin-login",
+      "method": "GET",
+      "url": "https://admin.epicroastery.coffee/wp-login.php",
+      "status": 200,
+      "headers": {
+        "x-powered-by": "PHP/8.3.35",
+        "cache-control": "no-cache, must-revalidate, max-age=0, no-store, private",
+        "content-type": "text/html; charset=UTF-8",
+        "x-frame-options": "SAMEORIGIN",
+        "content-security-policy": "frame-ancestors 'self';",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "date": "Mon, 05 Oct 2026 16:14:38 GMT",
+        "server": "LiteSpeed"
+      },
+      "request_origin": "https://attacker.invalid"
+    },
+    {
+      "id": "admin-page",
+      "method": "GET",
+      "url": "https://admin.epicroastery.coffee/wp-admin/",
+      "status": 302,
+      "headers": {
+        "x-powered-by": "PHP/8.3.35",
+        "cache-control": "no-cache, no-store, must-revalidate, max-age=0",
+        "location": "https://admin.epicroastery.coffee/wp-login.php?redirect_to=https%3A%2F%2Fadmin.epicroastery.coffee%2Fwp-admin%2F&reauth=1",
+        "content-type": "text/html; charset=UTF-8",
+        "date": "Mon, 05 Oct 2026 16:14:37 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      },
+      "request_origin": "https://attacker.invalid"
+    },
+    {
+      "id": "wp-preflight",
+      "method": "OPTIONS",
+      "url": "https://admin.epicroastery.coffee/wp-json/epic-admin/v1/me",
+      "status": 200,
+      "headers": {
+        "x-powered-by": "PHP/8.3.35",
+        "content-type": "application/json; charset=UTF-8",
+        "x-content-type-options": "nosniff",
+        "access-control-expose-headers": "X-WP-Total, X-WP-TotalPages, Link",
+        "access-control-allow-headers": "Authorization, X-WP-Nonce, Content-Disposition, Content-MD5, Content-Type",
+        "access-control-allow-origin": "https://attacker.invalid",
+        "access-control-allow-methods": "OPTIONS, GET, POST, PUT, PATCH, DELETE",
+        "access-control-allow-credentials": "true",
+        "vary": "Origin",
+        "date": "Mon, 05 Oct 2026 16:15:42 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      },
+      "request_origin": "https://attacker.invalid",
+      "requested_header": "X-Epic-Admin-Session"
+    },
+    {
+      "id": "ops-forged",
+      "method": "GET",
+      "url": "https://ops.epicroastery.coffee/api/dashboard/orders",
+      "status": 401,
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "application/json",
+        "date": "Mon, 05 Oct 2026 16:15:42 GMT",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "referrer-policy": "same-origin",
+        "server": "Vercel",
+        "strict-transport-security": "max-age=63072000",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-vercel-cache": "MISS"
+      },
+      "unauthenticated_response": {
+        "error": "Administrator session expired. Sign in again."
+      },
+      "note": "Used a fabricated token, not a real session."
+    },
+    {
+      "id": "wp-forged",
+      "method": "GET",
+      "url": "https://admin.epicroastery.coffee/wp-json/epic-admin/v1/me",
+      "status": 401,
+      "headers": {
+        "x-powered-by": "PHP/8.3.35",
+        "content-type": "application/json; charset=UTF-8",
+        "x-content-type-options": "nosniff",
+        "access-control-expose-headers": "X-WP-Total, X-WP-TotalPages, Link",
+        "access-control-allow-headers": "Authorization, X-WP-Nonce, Content-Disposition, Content-MD5, Content-Type",
+        "vary": "Origin",
+        "date": "Mon, 05 Oct 2026 16:15:41 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      },
+      "unauthenticated_response": {
+        "code": "session_expired",
+        "message": "Administrator session expired. Sign in again.",
+        "data": {
+          "status": 401
+        }
+      },
+      "note": "Used a fabricated token, not a real session."
+    },
+    {
+      "id": "ops-csrf",
+      "method": "POST",
+      "url": "https://ops.epicroastery.coffee/api/dashboard/orders/preview",
+      "status": 403,
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "application/json",
+        "date": "Mon, 05 Oct 2026 16:15:46 GMT",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "referrer-policy": "same-origin",
+        "server": "Vercel",
+        "strict-transport-security": "max-age=63072000",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-vercel-cache": "MISS"
+      },
+      "unauthenticated_response": {
+        "error": "Invalid request origin"
+      },
+      "request_origin": "https://attacker.invalid"
+    },
+    {
+      "id": "ops-sameorigin",
+      "method": "POST",
+      "url": "https://ops.epicroastery.coffee/api/dashboard/orders/preview",
+      "status": 401,
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "application/json",
+        "date": "Mon, 05 Oct 2026 16:15:46 GMT",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "referrer-policy": "same-origin",
+        "server": "Vercel",
+        "strict-transport-security": "max-age=63072000",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-vercel-cache": "MISS"
+      },
+      "unauthenticated_response": {
+        "error": "Sign in required"
+      },
+      "request_origin": "https://ops.epicroastery.coffee"
+    },
+    {
+      "id": "wp-exchange",
+      "method": "POST",
+      "url": "https://admin.epicroastery.coffee/wp-json/epic-admin/v1/auth/exchange",
+      "status": 401,
+      "headers": {
+        "x-powered-by": "PHP/8.3.35",
+        "content-type": "application/json; charset=UTF-8",
+        "x-content-type-options": "nosniff",
+        "access-control-expose-headers": "X-WP-Total, X-WP-TotalPages, Link",
+        "access-control-allow-headers": "Authorization, X-WP-Nonce, Content-Disposition, Content-MD5, Content-Type",
+        "date": "Mon, 05 Oct 2026 16:15:44 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      },
+      "unauthenticated_response": {
+        "code": "invalid_client",
+        "message": "Invalid dashboard client.",
+        "data": {
+          "status": 401
+        }
+      }
+    },
+    {
+      "id": "ops-callback",
+      "method": "GET",
+      "url": "https://ops.epicroastery.coffee/api/auth/callback?code=invalid&state=invalid",
+      "status": 303,
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "date": "Mon, 05 Oct 2026 16:15:50 GMT",
+        "location": "https://ops.epicroastery.coffee/login?error=expired",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "referrer-policy": "same-origin",
+        "server": "Vercel",
+        "strict-transport-security": "max-age=63072000",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-vercel-cache": "MISS"
+      }
+    },
+    {
+      "id": "admin-debug",
+      "method": "HEAD",
+      "url": "https://admin.epicroastery.coffee/wp-content/debug.log",
+      "status": 403,
+      "headers": {
+        "date": "Mon, 05 Oct 2026 16:16:28 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      }
+    },
+    {
+      "id": "admin-env",
+      "method": "HEAD",
+      "url": "https://admin.epicroastery.coffee/.env",
+      "status": 403,
+      "headers": {
+        "date": "Mon, 05 Oct 2026 16:16:29 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      }
+    },
+    {
+      "id": "admin-git",
+      "method": "HEAD",
+      "url": "https://admin.epicroastery.coffee/.git/config",
+      "status": 403,
+      "headers": {
+        "date": "Mon, 05 Oct 2026 16:16:27 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      }
+    },
+    {
+      "id": "admin-backup",
+      "method": "HEAD",
+      "url": "https://admin.epicroastery.coffee/wp-config.php.bak",
+      "status": 403,
+      "headers": {
+        "date": "Mon, 05 Oct 2026 16:16:32 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      }
+    },
+    {
+      "id": "admin-xmlrpc",
+      "method": "HEAD",
+      "url": "https://admin.epicroastery.coffee/xmlrpc.php",
+      "status": 403,
+      "headers": {
+        "date": "Mon, 05 Oct 2026 16:16:34 GMT",
+        "server": "LiteSpeed",
+        "x-frame-options": "SAMEORIGIN"
+      }
+    },
+    {
+      "id": "ops-env",
+      "method": "HEAD",
+      "url": "https://ops.epicroastery.coffee/.env",
+      "status": 307,
+      "headers": {
+        "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "content-type": "text/html; charset=utf-8",
+        "date": "Mon, 05 Oct 2026 16:16:32 GMT",
+        "location": "/api/auth/start",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "referrer-policy": "same-origin",
+        "server": "Vercel",
+        "strict-transport-security": "max-age=63072000",
+        "vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-vercel-cache": "MISS"
+      }
+    },
+    {
+      "id": "ops-git",
+      "method": "HEAD",
+      "url": "https://ops.epicroastery.coffee/.git/config",
+      "status": 404,
+      "headers": {
+        "access-control-allow-origin": "*",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "text/html; charset=utf-8",
+        "date": "Mon, 05 Oct 2026 16:16:39 GMT",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "referrer-policy": "same-origin",
+        "server": "Vercel",
+        "strict-transport-security": "max-age=63072000",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-vercel-cache": "MISS"
+      }
+    },
+    {
+      "id": "admin-http",
+      "method": "HEAD",
+      "url": "http://admin.epicroastery.coffee/wp-login.php",
+      "status": 301,
+      "headers": {
+        "date": "Mon, 05 Oct 2026 16:16:37 GMT",
+        "server": "LiteSpeed",
+        "location": "https://admin.epicroastery.coffee/wp-login.php",
+        "x-frame-options": "SAMEORIGIN"
+      }
+    },
+    {
+      "id": "ops-http",
+      "method": "HEAD",
+      "url": "http://ops.epicroastery.coffee/login",
+      "status": 308,
+      "headers": {
+        "content-type": "text/plain",
+        "location": "https://ops.epicroastery.coffee/login",
+        "server": "Vercel"
+      }
+    }
+  ]
+}

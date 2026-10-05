@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE } from "@/lib/session";
 import { wordpressRequest } from "@/lib/wordpress";
+import { isAllowedBrowserRequest } from "@/lib/security-policy";
 
 const resources = new Set(["orders", "shipments", "products", "customers", "content", "leads", "reviews", "wholesale-orders", "costs", "distributors", "coupons", "newsletter", "ledger"]);
 const roots = new Set(["overview", "health", "audit"]);
@@ -21,7 +22,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
 async function forward(request: NextRequest, params: Promise<{ path: string[] }>, method: string) {
   const expected = process.env.ADMIN_DASHBOARD_URL;
-  if (!expected || request.headers.get("origin") !== new URL(expected).origin && method !== "GET") {
+  if (!isAllowedBrowserRequest(request, expected)) {
     return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
   }
   const { path } = await params;

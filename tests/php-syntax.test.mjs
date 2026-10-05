@@ -7,7 +7,7 @@ const engine = new Engine({ parser: { phpVersion: "7.4", suppressErrors: false }
 const pluginRoot = new URL("../../wordpress-plugins/epic-admin-dashboard/", import.meta.url);
 const pluginAvailable = fs.existsSync(new URL("epic-admin-dashboard.php", pluginRoot));
 
-for (const file of ["epic-admin-dashboard.php", "includes/class-epic-admin-dashboard.php"]) {
+for (const file of ["epic-admin-dashboard.php", "includes/class-epic-admin-dashboard.php", "includes/class-epic-admin-security.php"]) {
   test(`WordPress adapter PHP syntax: ${file}`, { skip: !pluginAvailable }, () => {
     const source = fs.readFileSync(new URL(file, pluginRoot), "utf8");
     assert.doesNotThrow(() => engine.parseCode(source, file));

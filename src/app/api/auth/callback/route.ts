@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { AUTH_COOKIE, SESSION_COOKIE, LOGIN_ATTEMPT_COOKIE, dashboardCookieOptions, openAuthTransaction } from "@/lib/session";
 import { wordpressRequest } from "@/lib/wordpress";
+import { authSourceFingerprint } from "@/lib/security-policy";
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code") ?? "";
@@ -16,6 +17,7 @@ export async function GET(request: NextRequest) {
     }
     const result = await wordpressRequest<{ session: string }>("auth/exchange", {
       method: "POST", body: { code, code_verifier: txn.verifier },
+      headers: { "X-Epic-Admin-Source": authSourceFingerprint(request, process.env.EPIC_ADMIN_CLIENT_SECRET ?? "", process.env.VERCEL === "1") },
     });
     const response = NextResponse.redirect(new URL("/", request.url), 303);
     response.cookies.set(SESSION_COOKIE, result.session, dashboardCookieOptions() as Parameters<typeof response.cookies.set>[2]);

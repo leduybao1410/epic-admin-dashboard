@@ -25,13 +25,18 @@ export function ThemeControl() {
 
   useEffect(() => {
     const value = getThemePreference(window.localStorage);
-    setPreference(value);
-    if (selectRef.current) selectRef.current.value = value;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    setResolvedTheme(resolveTheme(value, media.matches));
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setPreference(value);
+      if (selectRef.current) selectRef.current.value = value;
+      setResolvedTheme(resolveTheme(value, media.matches));
+    });
     const updateSystemTheme = () => { if (getThemePreference(window.localStorage) === "system") applyTheme("system", true); };
     media.addEventListener("change", updateSystemTheme);
     return () => {
+      cancelled = true;
       media.removeEventListener("change", updateSystemTheme);
       window.clearTimeout(transitionTimer.current);
       document.documentElement.classList.remove("theme-transition");

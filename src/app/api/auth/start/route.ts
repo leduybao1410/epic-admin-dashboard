@@ -2,6 +2,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { AUTH_COOKIE, LOGIN_ATTEMPT_COOKIE, loginAttemptCookieOptions, sealAuthTransaction } from "@/lib/session";
 import { wordpressRequest, wordpressOrigin } from "@/lib/wordpress";
+import { authSourceFingerprint } from "@/lib/security-policy";
 
 function randomVerifier() {
   return randomBytes(32).toString("base64url");
@@ -20,6 +21,7 @@ export async function GET(request: Request) {
   try {
     const result = await wordpressRequest<{ login_url: string }>("auth/authorize", {
       method: "POST",
+      headers: { "X-Epic-Admin-Source": authSourceFingerprint(request, process.env.EPIC_ADMIN_CLIENT_SECRET ?? "", process.env.VERCEL === "1") },
       body: { state, code_challenge: challenge, callback_url: callbackUrl },
     });
     const loginUrl = new URL(result.login_url);
@@ -32,7 +34,10 @@ export async function GET(request: Request) {
     });
     response.cookies.set(LOGIN_ATTEMPT_COOKIE, "1", loginAttemptCookieOptions() as Parameters<typeof response.cookies.set>[2]);
     return response;
-  } catch {
+  } catch (error) {
+    if (typeof error === "object" && error && "status" in error && error.status === 429) {
+      return NextResponse.json({ error: "Too many sign-in attempts. Try again shortly." }, { status: 429, headers: { "Retry-After": "60" } });
+    }
     return failed();
   }
 }

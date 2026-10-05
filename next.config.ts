@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "same-origin" },
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+    ] }, { source: "/api/:path*", headers: [
+      { key: "Cache-Control", value: "private, no-store" },
+      { key: "Vercel-CDN-Cache-Control", value: "no-store" },
+      { key: "CDN-Cache-Control", value: "no-store" },
     ] }];
   },
 };
