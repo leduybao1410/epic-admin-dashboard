@@ -16,7 +16,7 @@ export async function wordpressRequest<T>(
   const { root, clientSecret } = requireConfig();
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  if (options.token) headers["X-Epic-Admin-Session"] = options.token;
   else headers["X-Epic-Admin-Client"] = clientSecret;
   Object.assign(headers, options.headers ?? {});
   const response = await fetch(`${root}/wp-json/epic-admin/v1/${path.replace(/^\//, "")}`, {

@@ -18,9 +18,10 @@
   "components": {
     "securitySchemes": {
       "dashboardSession": {
-        "type": "http",
-        "scheme": "bearer",
-        "description": "Opaque dashboard session; used only by the Next.js server."
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Epic-Admin-Session",
+        "description": "Opaque dashboard session; used only by the Next.js server. Sent as the X-Epic-Admin-Session header rather than Authorization to avoid the site's JWT auth plugin."
       }
     },
     "schemas": {
