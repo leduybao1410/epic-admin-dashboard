@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePicker } from "./date-picker";
+
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { validateCouponDraft } from "@/lib/business-workflows.js";
@@ -119,7 +121,7 @@ export function CouponManager() {
         <label htmlFor="coupon-type">Loại giảm giá</label><select id="coupon-type" className="search-input" value={form.discount_type} onChange={(event) => setField("discount_type", event.target.value)}><option value="fixed_cart">Giảm cố định trên đơn</option><option value="fixed_product">Giảm cố định trên sản phẩm</option><option value="percent">Giảm theo phần trăm</option></select>
         <label htmlFor="coupon-amount">Mức giảm</label><input id="coupon-amount" className="search-input" inputMode="decimal" value={form.amount} onChange={(event) => setField("amount", event.target.value)} required />
         <label htmlFor="coupon-status-edit">Trạng thái</label><select id="coupon-status-edit" className="search-input" value={form.status} disabled={!selected} onChange={(event) => setField("status", event.target.value)}><option value="draft">Bản nháp</option><option value="publish">Đang xuất bản</option></select>
-        <label htmlFor="coupon-expiry">Ngày hết hạn</label><input id="coupon-expiry" type="date" className="search-input" value={form.date_expires} onChange={(event) => setField("date_expires", event.target.value)} />
+        <label htmlFor="coupon-expiry">Ngày hết hạn</label><DatePicker id="coupon-expiry" label="Ngày hết hạn" value={form.date_expires} onChange={(value) => setField("date_expires", value)} />
         <label htmlFor="coupon-minimum">Đơn tối thiểu (₫)</label><input id="coupon-minimum" className="search-input" inputMode="decimal" value={form.minimum_amount} onChange={(event) => setField("minimum_amount", event.target.value)} />
         <label htmlFor="coupon-maximum">Đơn tối đa (₫)</label><input id="coupon-maximum" className="search-input" inputMode="decimal" value={form.maximum_amount} onChange={(event) => setField("maximum_amount", event.target.value)} />
         <label htmlFor="coupon-usage-limit">Giới hạn tổng lượt dùng</label><input id="coupon-usage-limit" className="search-input" inputMode="numeric" value={form.usage_limit} onChange={(event) => setField("usage_limit", Number(event.target.value) || 0)} />

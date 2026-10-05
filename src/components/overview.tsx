@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePicker } from "./date-picker";
+
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
@@ -61,7 +63,7 @@ export function Overview() {
     <div className="page-heading"><div><div className="eyebrow">EPIC · Trung tâm vận hành</div><h1>Chào buổi sáng</h1><p>Theo dõi hoạt động kinh doanh và xử lý những việc cần ưu tiên.</p></div><span className="date-stamp">{new Intl.DateTimeFormat("vi-VN", { dateStyle: "full", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date())}</span></div>
     <section className="overview-period card" aria-label="Chọn kỳ báo cáo">
       <div className="period-tabs" role="group" aria-label="Khoảng thời gian báo cáo">{[["today", "Hôm nay"], ["last7", "7 ngày qua"], ["month", "Tháng này"], ["custom", "Tùy chọn"]].map(([key, label]) => <button key={key} type="button" className={`period-tab${period === key ? " is-active" : ""}`} aria-pressed={period === key} onClick={() => choosePeriod(key)}>{label}</button>)}</div>
-      {period === "custom" && <form className="period-custom" onSubmit={applyRange} aria-label="Lọc khoảng thời gian tùy chọn"><label htmlFor="overview-from">Từ ngày</label><input id="overview-from" className="search-input" type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /><label htmlFor="overview-to">Đến ngày</label><input id="overview-to" className="search-input" type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} /><button className="quiet-button" type="submit" disabled={busy}>Cập nhật</button></form>}
+      {period === "custom" && <form className="period-custom" onSubmit={applyRange} aria-label="Lọc khoảng thời gian tùy chọn"><label htmlFor="overview-from">Từ ngày</label><DatePicker id="overview-from" label="Từ ngày" value={from} max={to} onChange={setFrom} /><label htmlFor="overview-to">Đến ngày</label><DatePicker id="overview-to" label="Đến ngày" value={to} min={from} onChange={setTo} /><button className="quiet-button" type="submit" disabled={busy}>Cập nhật</button></form>}
       <span className="period-range" aria-live="polite">{busy ? "Đang cập nhật…" : `${from} — ${to}`}</span>
     </section>
     {error && <div className="error-box" role="alert">{error}</div>}

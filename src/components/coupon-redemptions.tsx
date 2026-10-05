@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePicker } from "./date-picker";
+
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { normalizeCouponRedemptionFilters } from "@/lib/business-workflows.js";
@@ -63,8 +65,8 @@ export function CouponRedemptions() {
     <div className="page-heading"><div><div className="eyebrow">EPIC / Tiếp thị</div><h1>Lịch sử đổi mã giảm giá</h1><p>Bản ghi lấy từ plugin EPIC Advanced Coupons. Coupon chỉ xuất hiện sau khi đã được gắn vào đơn WooCommerce.</p></div></div>
     {error && <div className="error-box" role="alert">{error}</div>}
     <form className="card toolbar finance-filters" onSubmit={apply}>
-      <label htmlFor="redemption-from">Từ ngày</label><input id="redemption-from" type="date" className="search-input" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} />
-      <label htmlFor="redemption-to">Đến ngày</label><input id="redemption-to" type="date" className="search-input" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
+      <label htmlFor="redemption-from">Từ ngày</label><DatePicker id="redemption-from" label="Từ ngày" value={draft.from} onChange={(value) => setDraft({ ...draft, from: value })} />
+      <label htmlFor="redemption-to">Đến ngày</label><DatePicker id="redemption-to" label="Đến ngày" value={draft.to} onChange={(value) => setDraft({ ...draft, to: value })} />
       <label htmlFor="redemption-status">Trạng thái</label><select id="redemption-status" className="search-input" value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value as Filters["status"] })}><option value="all">Tất cả</option><option value="active">Đang áp dụng</option><option value="removed">Đã gỡ khỏi đơn</option></select>
       <label htmlFor="redemption-search">Mã giảm giá</label><input id="redemption-search" className="search-input" value={draft.search} onChange={(event) => setDraft({ ...draft, search: event.target.value })} placeholder="Tìm mã coupon" />
       <label htmlFor="redemption-email">Email người mua</label><input id="redemption-email" type="email" className="search-input" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} placeholder="Tất cả email" />
