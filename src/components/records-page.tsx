@@ -494,6 +494,10 @@ function formatMoney(value: unknown, currency: unknown) {
 }
 
 function formatDetailValue(key: string, value: unknown, record: RecordRow) {
+  if (key === "tracking") {
+    if (typeof value !== "string" || !value) return <span className="muted">—</span>;
+    return <span className="cell-with-copy" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{value}<CopyValueButton value={value} /></span>;
+  }
   if (key === "tracking_url") {
     if (typeof value !== "string" || !value) return <span className="muted">—</span>;
     return <a href={value} target="_blank" rel="noreferrer">Mở trang theo dõi ViettelPost ↗</a>;
