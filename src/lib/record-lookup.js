@@ -35,3 +35,21 @@ export function buildLookupHref(result) {
   const params = new URLSearchParams({ search: result.value, record: String(result.id) });
   return `/${module}?${params.toString()}`;
 }
+
+/**
+ * @param {"order" | "shipment"} kind
+ * @param {string} requested
+ * @param {Record<string, unknown>[]} items
+ * @returns {{ kind: "order" | "shipment", id: number, label: string, sublabel: string, href: string }[]}
+ */
+export function mapLookupItems(kind, requested, items) {
+  const results = [];
+  for (const item of items ?? []) {
+    const id = Number(item.id);
+    if (!Number.isInteger(id) || id <= 0) continue;
+    const value = kind === "order" ? String(item.number ?? requested) : String(item.tracking ?? requested);
+    const sublabel = kind === "order" ? String(item.customer ?? "") : [item.customer, item.shipment_status].filter(Boolean).join(" · ");
+    results.push({ kind, id, label: `${kind === "order" ? "Đơn hàng" : "Vận đơn"} ${value}`, sublabel, href: buildLookupHref({ kind, value, id }) });
+  }
+  return results;
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLookupHref, detectRecordCode } from "../src/lib/record-lookup.js";
+import { buildLookupHref, detectRecordCode, mapLookupItems } from "../src/lib/record-lookup.js";
 
 test("detects order codes with and without the EPIC- prefix", () => {
   assert.deepEqual(detectRecordCode("EPIC-7K3M9X"), { kind: "order", value: "EPIC-7K3M9X" });
@@ -24,4 +24,17 @@ test("builds module-scoped deep links with search and record params", () => {
   assert.equal(buildLookupHref({ kind: "order", value: "EPIC-7K3M9X", id: 1042 }), "/orders?search=EPIC-7K3M9X&record=1042");
   assert.equal(buildLookupHref({ kind: "shipment", value: "VTP123456789", id: 77 }), "/shipments?search=VTP123456789&record=77");
   assert.equal(buildLookupHref({ kind: null, value: "", id: 0 }), "");
+});
+
+test("maps order and shipment rows into launcher results and skips invalid ids", () => {
+  assert.deepEqual(mapLookupItems("order", "EPIC-7K3M9X", [
+    { id: 1042, number: "EPIC-7K3M9X", customer: "Mai" },
+    { id: 0, number: "EPIC-ZZZZZZ" },
+  ]), [{ kind: "order", id: 1042, label: "Đơn hàng EPIC-7K3M9X", sublabel: "Mai", href: "/orders?search=EPIC-7K3M9X&record=1042" }]);
+
+  assert.deepEqual(mapLookupItems("shipment", "VTP123456789", [
+    { id: 77, tracking: "VTP123456789", customer: "Hùng", shipment_status: "Đang giao" },
+  ]), [{ kind: "shipment", id: 77, label: "Vận đơn VTP123456789", sublabel: "Hùng · Đang giao", href: "/shipments?search=VTP123456789&record=77" }]);
+
+  assert.deepEqual(mapLookupItems("shipment", "VTP123456789", undefined), []);
 });

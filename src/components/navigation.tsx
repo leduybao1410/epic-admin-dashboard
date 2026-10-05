@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Activity, Boxes, ChevronDown, Command, Home, Menu, Package, Search, Settings2, ShoppingBag, Truck, Users, X } from "lucide-react";
 import { modules } from "@/lib/modules";
-import { buildLookupHref, detectRecordCode } from "@/lib/record-lookup.js";
+import { detectRecordCode, mapLookupItems } from "@/lib/record-lookup.js";
 
 type LookupResult = { kind: "order" | "shipment"; id: number; label: string; sublabel: string; href: string };
 
@@ -56,15 +56,7 @@ export function Navigation() {
         const payload = (await response.json()) as { items?: Record<string, unknown>[]; error?: string };
         if (!response.ok) throw new Error(payload.error || "Không kiểm tra được mã");
         const items = Array.isArray(payload.items) ? payload.items : [];
-        const results: LookupResult[] = [];
-        for (const item of items) {
-          const id = Number(item.id);
-          if (!Number.isInteger(id) || id <= 0) continue;
-          const itemValue = kind === "order" ? String(item.number ?? value) : String(item.tracking ?? value);
-          const sublabel = kind === "order" ? String(item.customer ?? "") : [item.customer, item.shipment_status].filter(Boolean).join(" · ");
-          results.push({ kind, id, label: `${kind === "order" ? "Đơn hàng" : "Vận đơn"} ${itemValue}`, sublabel, href: buildLookupHref({ kind, value: itemValue, id }) });
-        }
-        setLookup({ key: value, results });
+        setLookup({ key: value, results: mapLookupItems(kind, value, items) });
       } catch (error) {
         if (!(error instanceof DOMException && error.name === "AbortError")) setLookup({ key: value, results: [] });
       }
