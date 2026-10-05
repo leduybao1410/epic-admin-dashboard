@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { AUTH_COOKIE, SESSION_COOKIE, dashboardCookieOptions, openAuthTransaction } from "@/lib/session";
+import { AUTH_COOKIE, SESSION_COOKIE, LOGIN_ATTEMPT_COOKIE, dashboardCookieOptions, openAuthTransaction } from "@/lib/session";
 import { wordpressRequest } from "@/lib/wordpress";
 
 export async function GET(request: NextRequest) {
@@ -20,6 +20,7 @@ export async function GET(request: NextRequest) {
     const response = NextResponse.redirect(new URL("/", request.url), 303);
     response.cookies.set(SESSION_COOKIE, result.session, dashboardCookieOptions() as Parameters<typeof response.cookies.set>[2]);
     response.cookies.set(AUTH_COOKIE, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
+    response.cookies.set(LOGIN_ATTEMPT_COOKIE, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
     return response;
   } catch {
     const response = NextResponse.redirect(new URL("/login?error=denied", request.url), 303);

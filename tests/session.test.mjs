@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { dashboardCookieOptions, isValidAuthCallback } from "../src/lib/session.js";
+import { dashboardCookieOptions, isValidAuthCallback, LOGIN_ATTEMPT_COOKIE, loginAttemptCookieOptions } from "../src/lib/session.js";
 import { openAuthTransaction, sealAuthTransaction } from "../src/lib/session.js";
 
 test("dashboard session cookie is host-only, secure, and inaccessible to browser scripts", () => {
@@ -11,6 +11,17 @@ test("dashboard session cookie is host-only, secure, and inaccessible to browser
     sameSite: "lax",
     path: "/",
     maxAge: 8 * 60 * 60,
+  });
+});
+
+test("auto-login attempt cookie is host-only, secure, and short-lived", () => {
+  assert.equal(LOGIN_ATTEMPT_COOKIE, "__Host-epic-admin-attempt");
+  assert.deepEqual(loginAttemptCookieOptions(), {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 10 * 60,
   });
 });
 

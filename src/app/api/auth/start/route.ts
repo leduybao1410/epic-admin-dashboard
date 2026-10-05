@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { AUTH_COOKIE, sealAuthTransaction } from "@/lib/session";
+import { AUTH_COOKIE, LOGIN_ATTEMPT_COOKIE, loginAttemptCookieOptions, sealAuthTransaction } from "@/lib/session";
 import { wordpressRequest, wordpressOrigin } from "@/lib/wordpress";
 
 function randomVerifier() {
@@ -12,6 +12,7 @@ export async function GET(request: Request) {
   if (!appUrl || new URL(request.url).origin !== new URL(appUrl).origin) {
     return NextResponse.json({ error: "Invalid dashboard origin" }, { status: 400 });
   }
+  const failed = () => NextResponse.redirect(new URL("/login?error=start", appUrl), 303);
   const state = randomBytes(32).toString("base64url");
   const verifier = randomVerifier();
   const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -23,14 +24,15 @@ export async function GET(request: Request) {
     });
     const loginUrl = new URL(result.login_url);
     if (loginUrl.origin !== wordpressOrigin()) {
-      return NextResponse.json({ error: "WordPress returned an invalid login destination" }, { status: 502 });
+      return failed();
     }
     const response = NextResponse.redirect(loginUrl, 303);
     response.cookies.set(AUTH_COOKIE, sealAuthTransaction({ state, verifier, createdAt: Date.now() }), {
       httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600,
     });
+    response.cookies.set(LOGIN_ATTEMPT_COOKIE, "1", loginAttemptCookieOptions() as Parameters<typeof response.cookies.set>[2]);
     return response;
   } catch {
-    return NextResponse.json({ error: "Could not start administrator sign-in" }, { status: 503 });
+    return failed();
   }
 }

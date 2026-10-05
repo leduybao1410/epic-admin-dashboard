@@ -2,9 +2,14 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 export const SESSION_COOKIE = "__Host-epic-admin";
 export const AUTH_COOKIE = "__Host-epic-admin-auth";
+export const LOGIN_ATTEMPT_COOKIE = "__Host-epic-admin-attempt";
 
 export function dashboardCookieOptions() {
   return { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 8 * 60 * 60 };
+}
+
+export function loginAttemptCookieOptions() {
+  return { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 10 * 60 };
 }
 
 export function isValidAuthCallback(candidate, configured) {
