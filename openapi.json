@@ -1,0 +1,951 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EPIC Admin API",
+    "version": "0.1.0",
+    "description": "Administrator-only business API served by WordPress."
+  },
+  "servers": [
+    {
+      "url": "https://admin.epicroastery.coffee/wp-json/epic-admin/v1"
+    }
+  ],
+  "security": [
+    {
+      "dashboardSession": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "dashboardSession": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Opaque dashboard session; used only by the Next.js server."
+      }
+    },
+    "schemas": {
+      "Page": {
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "per_page"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {}
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "ShipmentAction": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "book",
+              "cancel",
+              "label",
+              "status",
+              "reconcile"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Manual ViettelPost status for action=status."
+          },
+          "outcome": {
+            "enum": [
+              "booked",
+              "not_booked",
+              "cancelled",
+              "not_cancelled"
+            ],
+            "description": "For action=reconcile, confirm the observed courier-portal outcome."
+          },
+          "tracking": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 50,
+            "description": "Verified waybill required when reconciling a booking not yet linked to the WooCommerce order."
+          }
+        }
+      },
+      "RevisionUpdate": {
+        "type": "object",
+        "required": [
+          "expected_revision"
+        ],
+        "properties": {
+          "expected_revision": {
+            "type": "string",
+            "description": "Revision hash returned by the record GET endpoint."
+          },
+          "status": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "title": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "confirm_publish": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProductPreview": {
+        "type": "object",
+        "required": [
+          "action",
+          "resource_type"
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "update",
+              "trash",
+              "disable_variation",
+              "permanent_delete_variation"
+            ]
+          },
+          "resource_type": {
+            "enum": [
+              "product",
+              "variation"
+            ]
+          },
+          "id": {
+            "type": "integer"
+          },
+          "changes": {
+            "type": "object"
+          },
+          "translations": {
+            "type": "object"
+          }
+        }
+      },
+      "CouponDraft": {
+        "type": "object",
+        "required": [
+          "code",
+          "discount_type",
+          "amount"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "discount_type": {
+            "enum": [
+              "percent",
+              "fixed_cart",
+              "fixed_product"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "publish"
+            ],
+            "description": "New coupons are always created as drafts."
+          },
+          "confirm_publish": {
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "type": "string"
+          },
+          "individual_use": {
+            "type": "boolean"
+          },
+          "free_shipping": {
+            "type": "boolean"
+          },
+          "usage_limit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "usage_limit_per_user": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "date_expires": {
+            "type": "string",
+            "format": "date"
+          },
+          "advanced_rules": {
+            "type": "object",
+            "description": "EPIC Advanced Coupons fields, accepted only when that plugin is active."
+          }
+        }
+      },
+      "CouponRedemptionPage": {
+        "$ref": "#/components/schemas/Page"
+      },
+      "WholesaleSettingsUpdate": {
+        "type": "object",
+        "required": [
+          "expected_revision",
+          "customer_ids",
+          "levels",
+          "default_level"
+        ],
+        "properties": {
+          "expected_revision": {
+            "type": "string"
+          },
+          "customer_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 1000
+          },
+          "customer_levels": {
+            "type": "object"
+          },
+          "vip_customer_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "levels": {
+            "type": "object"
+          },
+          "default_level": {
+            "type": "string"
+          }
+        }
+      },
+      "NewsletterCampaign": {
+        "type": "object",
+        "required": [
+          "subject_vi",
+          "body_vi",
+          "recipient_filter"
+        ],
+        "properties": {
+          "subject_vi": {
+            "type": "string"
+          },
+          "body_vi": {
+            "type": "string"
+          },
+          "subject_en": {
+            "type": "string"
+          },
+          "body_en": {
+            "type": "string"
+          },
+          "recipient_filter": {
+            "enum": [
+              "all",
+              "vi",
+              "en"
+            ]
+          },
+          "expected_revision": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/auth/authorize": {
+      "post": {
+        "security": [],
+        "summary": "Create a short-lived WordPress login grant",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Epic-Admin-Client",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "WordPress login URL"
+          }
+        }
+      }
+    },
+    "/auth/exchange": {
+      "post": {
+        "security": [],
+        "summary": "Exchange a one-use, 60-second PKCE code for an administrator session",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Epic-Admin-Client",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session issued"
+          }
+        }
+      }
+    },
+    "/auth/revoke": {
+      "post": {
+        "summary": "Revoke current session",
+        "responses": {
+          "200": {
+            "description": "Revoked"
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "Current administrator",
+        "responses": {
+          "200": {
+            "description": "Administrator profile"
+          }
+        }
+      }
+    },
+    "/overview": {
+      "get": {
+        "summary": "Operational counts",
+        "responses": {
+          "200": {
+            "description": "Summary metrics"
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "WordPress and plugin availability",
+        "responses": {
+          "200": {
+            "description": "Integration status"
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "summary": "Paginated dashboard action log",
+        "responses": {
+          "200": {
+            "description": "Audit records"
+          }
+        }
+      }
+    },
+    "/records/{resource}": {
+      "get": {
+        "summary": "Read an allowlisted business collection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "resource",
+            "required": true,
+            "schema": {
+              "enum": [
+                "orders",
+                "shipments",
+                "products",
+                "customers",
+                "content",
+                "leads",
+                "reviews",
+                "wholesale-orders",
+                "costs",
+                "distributors",
+                "coupons",
+                "newsletter",
+                "ledger"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "type": "string",
+              "description": "Required for detail reads from combined plugin tables."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/records/{resource}/{id}": {
+      "get": {
+        "summary": "Read a business record",
+        "responses": {
+          "200": {
+            "description": "Record including a revision hash for supported edits"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a revision-checked allowlisted record",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated"
+          },
+          "409": {
+            "description": "Revision conflict or courier reconciliation needed"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Trash supported WordPress content or remove a review",
+        "responses": {
+          "200": {
+            "description": "Removed"
+          }
+        }
+      }
+    },
+    "/products/change/{operation}": {
+      "post": {
+        "summary": "Preview or apply a revision-checked EPIC Product MCP change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductPreview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview or apply result"
+          },
+          "409": {
+            "description": "Stale revision"
+          }
+        }
+      }
+    },
+    "/shipments/{order_id}/action": {
+      "post": {
+        "summary": "Book, cancel, print, or reconcile a ViettelPost shipment",
+        "description": "Booking and cancellation require an idempotency key. On an uncertain courier outcome, check the courier portal and reconcile before retrying.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipmentAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Action result"
+          },
+          "409": {
+            "description": "Outcome requires reconciliation"
+          }
+        }
+      }
+    },
+    "/coupons": {
+      "post": {
+        "summary": "Create a draft WooCommerce coupon",
+        "description": "Uses WooCommerce coupon CRUD and EPIC advanced-rule metadata. Publishing is a separate revision-checked update with explicit confirmation.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouponDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created draft coupon"
+          },
+          "409": {
+            "description": "Coupon code already exists"
+          }
+        }
+      }
+    },
+    "/coupons/redemptions": {
+      "get": {
+        "summary": "Filter coupon redemption history",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "all",
+                "active",
+                "removed"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "email",
+            "schema": {
+              "type": "string",
+              "format": "email"
+            }
+          },
+          {
+            "in": "query",
+            "name": "generated_from",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered paginated coupon redemption history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponRedemptionPage"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Advanced coupon integration unavailable"
+          }
+        }
+      }
+    },
+    "/wholesale/settings": {
+      "get": {
+        "summary": "Read the wholesale allowlist and pricing levels",
+        "responses": {
+          "200": {
+            "description": "Settings and current revision"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update wholesale customers and pricing levels",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WholesaleSettingsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated settings"
+          },
+          "409": {
+            "description": "Revision conflict"
+          }
+        }
+      }
+    },
+    "/newsletter/campaigns": {
+      "get": {
+        "summary": "List background newsletter campaigns",
+        "responses": {
+          "200": {
+            "description": "Campaign page"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a draft campaign and snapshot recipients",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterCampaign"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft and recipient snapshot created"
+          }
+        }
+      }
+    },
+    "/newsletter/campaigns/{id}": {
+      "get": {
+        "summary": "Read one campaign and delivery results",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Campaign details"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a revision-checked campaign draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterCampaign"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft updated"
+          },
+          "409": {
+            "description": "Revision conflict or campaign locked"
+          }
+        }
+      }
+    },
+    "/newsletter/campaigns/{id}/send": {
+      "post": {
+        "summary": "Queue a reviewed newsletter campaign",
+        "description": "Requires explicit review confirmation. Delivery remains in WordPress background processing.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "confirm_send"
+                ],
+                "properties": {
+                  "confirm_send": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Campaign queued"
+          },
+          "409": {
+            "description": "Reconcile the existing action before retrying"
+          }
+        }
+      }
+    },
+    "/products/{product_id}/variations": {
+      "get": {
+        "summary": "List WooCommerce product variations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Variations returned by EPIC Product MCP"
+          }
+        }
+      }
+    },
+    "/products/{product_id}/variations/{variation_id}": {
+      "get": {
+        "summary": "Read one WooCommerce variation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "variation_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Variation returned by EPIC Product MCP"
+          }
+        }
+      }
+    },
+    "/finance/export": {
+      "get": {
+        "summary": "Export filtered distributor profit ledger CSV",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "distributor_id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV download"
+          },
+          "413": {
+            "description": "Narrow the export to 10,000 rows or fewer"
+          }
+        }
+      }
+    }
+  }
+}

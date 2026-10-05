@@ -1,0 +1,77 @@
+import { cookies } from "next/headers";
+import { NextRequest, NextResponse } from "next/server";
+import { SESSION_COOKIE } from "@/lib/session";
+import { wordpressRequest } from "@/lib/wordpress";
+
+const resources = new Set(["orders", "shipments", "products", "customers", "content", "leads", "reviews", "wholesale-orders", "costs", "distributors", "coupons", "newsletter", "ledger"]);
+const roots = new Set(["overview", "health", "audit"]);
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  return forward(request, params, "GET");
+}
+export async function POST(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  return forward(request, params, "POST");
+}
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  return forward(request, params, "PATCH");
+}
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  return forward(request, params, "DELETE");
+}
+
+async function forward(request: NextRequest, params: Promise<{ path: string[] }>, method: string) {
+  const expected = process.env.ADMIN_DASHBOARD_URL;
+  if (!expected || request.headers.get("origin") !== new URL(expected).origin && method !== "GET") {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+  const { path } = await params;
+  if (!path.length || path.length > 4 || path.some((segment) => !/^[a-z0-9-]+$/i.test(segment))) {
+    return NextResponse.json({ error: "Unknown dashboard route" }, { status: 404 });
+  }
+  const [resource, id, action] = path;
+  const productChange = resource === "product-change" && ["preview", "apply"].includes(id ?? "");
+  const productVariations = path.length === 3 && resource === "products" && /^\d+$/.test(id ?? "") && action === "variations";
+  const productVariation = path.length === 4 && resource === "products" && /^\d+$/.test(id ?? "") && action === "variations" && /^\d+$/.test(path[3]);
+  const shipmentAction = resource === "shipments" && /^\d+$/.test(id ?? "") && action === "action";
+  const wholesaleSettings = path.length === 2 && resource === "wholesale" && id === "settings";
+  const financeExport = path.length === 2 && resource === "finance" && id === "export";
+  const couponRedemptions = path.length === 2 && resource === "coupons" && id === "redemptions";
+  const couponCreate = path.length === 1 && resource === "coupons";
+  const campaignCollection = path.length === 2 && resource === "newsletter" && id === "campaigns";
+  const campaignItem = resource === "newsletter" && id === "campaigns" && /^\d+$/.test(action ?? "") && path.length === 3;
+  const campaignSend = resource === "newsletter" && id === "campaigns" && /^\d+$/.test(action ?? "") && path[3] === "send" && path.length === 4;
+  const recordRoute = resources.has(resource) && (!id || /^\d+$/.test(id)) && !action;
+  if (!roots.has(resource) && !productChange && !productVariations && !productVariation && !shipmentAction && !wholesaleSettings && !financeExport && !couponRedemptions && !couponCreate && !campaignCollection && !campaignItem && !campaignSend && !recordRoute) {
+    return NextResponse.json({ error: "Unknown dashboard route" }, { status: 404 });
+  }
+  if (roots.has(resource) && (id || method !== "GET")) return NextResponse.json({ error: "Unsupported dashboard action" }, { status: 404 });
+  const allowed = (roots.has(resource) && method === "GET") || (recordRoute && (method === "GET" || (Boolean(id) && ["PATCH", "DELETE"].includes(method)))) || (couponCreate && method === "POST") || (productChange && method === "POST") || ((productVariations || productVariation || financeExport || couponRedemptions) && method === "GET") || (shipmentAction && method === "POST") || (wholesaleSettings && ["GET", "PATCH"].includes(method)) || (campaignCollection && ["GET", "POST"].includes(method)) || (campaignItem && ["GET", "PATCH"].includes(method)) || (campaignSend && method === "POST");
+  if (!allowed) return NextResponse.json({ error: "Unsupported dashboard action" }, { status: 405 });
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (!token) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  const wpPath = roots.has(resource) ? resource : productChange ? `products/change/${id}` : productVariations ? `products/${id}/variations` : productVariation ? `products/${id}/variations/${path[3]}` : shipmentAction ? `shipments/${id}/action` : wholesaleSettings ? "wholesale/settings" : financeExport ? "finance/export" : couponRedemptions ? "coupons/redemptions" : couponCreate ? "coupons" : campaignCollection ? "newsletter/campaigns" : campaignItem ? `newsletter/campaigns/${action}` : campaignSend ? `newsletter/campaigns/${action}/send` : `records/${resource}${id ? `/${id}` : ""}`;
+  const query = request.nextUrl.searchParams.toString();
+  let body: unknown;
+  if (method !== "GET") {
+    const contentLength = Number(request.headers.get("content-length") ?? 0);
+    if (contentLength > 1_000_000) return NextResponse.json({ error: "Request body too large" }, { status: 413 });
+    body = await request.json().catch(() => null);
+  }
+  try {
+    const forwardedHeaders: Record<string, string> = {};
+    const idempotency = request.headers.get("idempotency-key");
+    if (idempotency && (shipmentAction || couponCreate || campaignCollection && method === "POST" || campaignSend)) forwardedHeaders["Idempotency-Key"] = idempotency;
+    const response = await wordpressRequest(`${wpPath}${query ? `?${query}` : ""}`, { method, token, body, headers: forwardedHeaders });
+    if (financeExport) {
+      const exportPayload = response as { filename?: string; data_base64?: string };
+      if (!exportPayload.filename || !exportPayload.data_base64 || !/^[A-Za-z0-9._-]+\.csv$/.test(exportPayload.filename)) return NextResponse.json({ error: "Invalid finance export response" }, { status: 502 });
+      return new NextResponse(Buffer.from(exportPayload.data_base64, "base64"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${exportPayload.filename}"`, "Cache-Control": "no-store" } });
+    }
+    return NextResponse.json(response);
+  } catch (error) {
+    const status = typeof error === "object" && error && "status" in error ? Number(error.status) : 503;
+    const message = error instanceof Error ? error.message : "WordPress request failed";
+    return NextResponse.json({ error: message }, { status: Number.isInteger(status) ? status : 503 });
+  }
+}

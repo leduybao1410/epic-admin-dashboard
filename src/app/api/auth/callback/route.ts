@@ -1,0 +1,29 @@
+import { cookies } from "next/headers";
+import { NextRequest, NextResponse } from "next/server";
+import { AUTH_COOKIE, SESSION_COOKIE, dashboardCookieOptions, openAuthTransaction } from "@/lib/session";
+import { wordpressRequest } from "@/lib/wordpress";
+
+export async function GET(request: NextRequest) {
+  const code = request.nextUrl.searchParams.get("code") ?? "";
+  const state = request.nextUrl.searchParams.get("state") ?? "";
+  const jar = await cookies();
+  const sealed = jar.get(AUTH_COOKIE)?.value;
+  if (!sealed || !code || !state) return NextResponse.redirect(new URL("/login?error=expired", request.url), 303);
+  try {
+    const txn = openAuthTransaction(sealed) as { state: string; verifier: string; createdAt: number };
+    if (Date.now() - txn.createdAt > 10 * 60 * 1000 || state !== txn.state) {
+      throw new Error("Invalid dashboard login state");
+    }
+    const result = await wordpressRequest<{ session: string }>("auth/exchange", {
+      method: "POST", body: { code, code_verifier: txn.verifier },
+    });
+    const response = NextResponse.redirect(new URL("/", request.url), 303);
+    response.cookies.set(SESSION_COOKIE, result.session, dashboardCookieOptions() as Parameters<typeof response.cookies.set>[2]);
+    response.cookies.set(AUTH_COOKIE, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
+    return response;
+  } catch {
+    const response = NextResponse.redirect(new URL("/login?error=denied", request.url), 303);
+    response.cookies.set(AUTH_COOKIE, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
+    return response;
+  }
+}

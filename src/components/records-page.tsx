@@ -1,0 +1,393 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { reconciliationRequest } from "@/lib/shipment-reconciliation";
+import { validateLeadDeletion } from "@/lib/business-workflows.js";
+
+type RecordRow = Record<string, unknown>;
+type PageResult = { items?: RecordRow[]; total?: number | null; partial?: boolean };
+const labels: Record<string, string> = {
+  id: "Mã", number: "Mã đơn", name: "Tên", title: "Tiêu đề", date: "Ngày", paid_at: "Đã thanh toán lúc", modified: "Cập nhật", status: "Trạng thái", total: "Tổng tiền", currency: "Tiền tệ", customer: "Khách hàng", email: "Email", payment_method: "Thanh toán", transaction_id: "Mã giao dịch", shipping: "Vận chuyển", type: "Loại", sku: "SKU", price: "Giá", quantity: "Số lượng", stock: "Tồn kho", stock_quantity: "Số lượng tồn", orders: "Số đơn", spent: "Đã mua", company: "Công ty", phone: "Điện thoại", rating: "Điểm", product_id: "Mã sản phẩm", product_name: "Sản phẩm", author: "Người đánh giá", content: "Nội dung đánh giá", locale: "Ngôn ngữ", linked_account: "Tài khoản đã liên kết", wholesale_eligible: "Đủ điều kiện bán sỉ", created_at: "Tạo lúc", source: "Nguồn",
+};
+const hidden = new Set(["password", "token", "secret", "content", "excerpt", "description", "fields", "response", "_source", "revision", "reconciliation", "recent_orders", "items", "notes"]);
+const statusChoices: Record<string, { value: string; label: string }[]> = {
+  orders: [{ value: "processing", label: "Đang xử lý" }, { value: "on-hold", label: "Tạm giữ" }, { value: "pending", label: "Chờ thanh toán" }, { value: "completed", label: "Hoàn tất" }, { value: "cancelled", label: "Đã hủy" }],
+  content: [{ value: "publish", label: "Đã xuất bản" }, { value: "draft", label: "Bản nháp" }, { value: "pending", label: "Chờ duyệt" }, { value: "private", label: "Riêng tư" }],
+  leads: [{ value: "pending", label: "Email chờ gửi" }, { value: "sent", label: "Đã gửi email" }, { value: "failed", label: "Gửi email lỗi" }],
+  "wholesale-orders": [{ value: "pending", label: "Chờ xử lý" }, { value: "approved", label: "Đã duyệt" }, { value: "done", label: "Hoàn tất" }, { value: "unapproved", label: "Không duyệt" }],
+  marketing: [{ value: "pending", label: "Chờ gửi email" }, { value: "sent", label: "Đã gửi email" }, { value: "failed", label: "Gửi email lỗi" }],
+  reviews: [{ value: "pending", label: "Chờ duyệt" }, { value: "approved", label: "Đã duyệt" }],
+};
+
+export function RecordsPage({ module, title, resource }: { module: string; title: string; resource: string }) {
+  const searchParams = useSearchParams();
+  const [query, setQuery] = useState(searchParams.get("search") ?? "");
+  const queryRef = useRef(searchParams.get("search") ?? "");
+  const [page, setPage] = useState(Number(searchParams.get("page") ?? "1") || 1);
+  const [statusFilter, setStatusFilter] = useState(searchParams.get("status") ?? (module === "reviews" ? "pending" : ""));
+  const [data, setData] = useState<PageResult | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState<RecordRow | null>(null);
+  const [recordDetail, setRecordDetail] = useState<RecordRow | null>(null);
+  const [reconciliationTracking, setReconciliationTracking] = useState("");
+  const [manualShipmentStatus, setManualShipmentStatus] = useState("");
+  const [notice, setNotice] = useState("");
+  const endpoint = resource;
+
+  const load = useCallback(async (pageOverride = page, statusOverride = statusFilter) => {
+    setError(""); setBusy(true);
+    const params = new URLSearchParams({ page: String(pageOverride), per_page: "20" });
+    if (queryRef.current.trim()) params.set("search", queryRef.current.trim());
+    if (statusOverride) params.set("status", statusOverride);
+    if (resource === "newsletter" && module === "marketing") params.set("source", "epic_newsletter_subscribers");
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+    try {
+      const response = await fetch(`/api/dashboard/${endpoint}?${params}`);
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Không tải được dữ liệu");
+      setData(payload);
+    } catch (e) { setError(e instanceof Error ? e.message : "Không tải được dữ liệu"); }
+    finally { setBusy(false); }
+  }, [page, endpoint, module, resource, statusFilter]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
+
+  const keys = useMemo(() => {
+    const first = data?.items?.[0];
+    return first ? Object.keys(first).filter((key) => !hidden.has(key)).slice(0, 8) : [];
+  }, [data]);
+
+  async function openRecord(row: RecordRow) {
+    setSelected(row); setRecordDetail(row); setNotice(""); setReconciliationTracking(""); setManualShipmentStatus(String(row.shipment_status_code ?? ""));
+    if (row.id) {
+      const detailsUrl = new URL(`/api/dashboard/${endpoint}/${row.id}`, window.location.origin);
+      if (typeof row._source === "string") detailsUrl.searchParams.set("source", row._source);
+      const response = await fetch(detailsUrl);
+      const payload = await response.json();
+      if (response.ok) { setRecordDetail(payload); if (typeof payload.shipment_status_code === "string") setManualShipmentStatus(payload.shipment_status_code); }
+      else setNotice(payload.error || "Không tải được chi tiết bản ghi");
+    }
+  }
+  async function refreshShipmentDetail() {
+    if (!selected?.id) return;
+    const response = await fetch(`/api/dashboard/shipments/${selected.id}`);
+    if (response.ok) { const payload = await response.json(); setRecordDetail(payload); if (typeof payload.shipment_status_code === "string") setManualShipmentStatus(payload.shipment_status_code); }
+  }
+  async function submitSearch(event: FormEvent) { event.preventDefault(); queryRef.current = query; setPage(1); await load(1); }
+  async function updateRecord(changes: Record<string, unknown>) {
+    if (!selected?.id) return;
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch(`/api/dashboard/${endpoint}/${selected.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Không lưu được thay đổi");
+      setNotice("Đã lưu thay đổi."); await load();
+      const refreshed = await fetch(`/api/dashboard/${endpoint}/${selected.id}`);
+      if (refreshed.ok) setRecordDetail(await refreshed.json());
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Không lưu được thay đổi"); }
+    finally { setBusy(false); }
+  }
+  async function deleteRecord() {
+    if (!selected?.id || !window.confirm("Xóa đánh giá này khỏi hồ sơ sản phẩm? Thao tác này không thể hoàn tác.")) return;
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch(`/api/dashboard/${endpoint}/${selected.id}`, { method: "DELETE" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Không xóa được đánh giá");
+      setSelected(null); setRecordDetail(null); setNotice("Đã xóa đánh giá."); await load();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Không xóa được đánh giá"); }
+    finally { setBusy(false); }
+  }
+  async function deleteLead() {
+    if (!selected?.id || typeof recordDetail?.revision !== "string" || typeof recordDetail?._source !== "string") return;
+    if (!window.confirm("Bạn đã rà soát thông tin khách hàng và muốn xóa vĩnh viễn yêu cầu này khỏi WordPress?")) return;
+    let body: ReturnType<typeof validateLeadDeletion>;
+    try { body = validateLeadDeletion({ expected_revision: recordDetail.revision, confirm_delete: true }); }
+    catch (e) { setError(e instanceof Error ? e.message : "Hãy tải lại yêu cầu trước khi xóa"); return; }
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/dashboard/leads/${selected.id}?source=${encodeURIComponent(recordDetail._source)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Không xóa được yêu cầu");
+      setSelected(null); setRecordDetail(null); setNotice("Đã xóa yêu cầu theo thao tác có sẵn trong WordPress."); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Không xóa được yêu cầu"); }
+    finally { setBusy(false); }
+  }
+  async function shipmentAction(action: "book" | "cancel" | "label" | "status", status?: string) {
+    if (!selected?.id) return;
+    if ((action === "book" || action === "cancel" || action === "status") && !window.confirm(action === "book" ? "Xác nhận tạo vận đơn ViettelPost cho đơn này?" : action === "cancel" ? "Xác nhận hủy vận đơn đang có?" : "Xác nhận cập nhật trạng thái vận đơn thủ công?")) return;
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch(`/api/dashboard/shipments/${selected.id}/action`, {
+        method: "POST", headers: { "Content-Type": "application/json", ...(["book", "cancel"].includes(action) ? { "Idempotency-Key": crypto.randomUUID() } : {}) }, body: JSON.stringify({ action, ...(action === "status" ? { status } : {}) }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Không hoàn tất được thao tác vận chuyển");
+      if (action === "label" && payload.url) window.open(payload.url, "_blank", "noopener,noreferrer");
+      setNotice(action === "book" ? "Đã tạo vận đơn." : action === "cancel" ? "Đã hủy vận đơn." : action === "status" ? "Đã cập nhật trạng thái vận đơn." : "Đã mở nhãn vận đơn.");
+      await load();
+      await refreshShipmentDetail();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Không hoàn tất được thao tác vận chuyển"); await refreshShipmentDetail(); }
+    finally { setBusy(false); }
+  }
+  async function reconcileShipment(outcome: "booked" | "not_booked" | "cancelled" | "not_cancelled") {
+    if (!selected?.id || !recordDetail) return;
+    const action = String((recordDetail.reconciliation as RecordRow | undefined)?.action ?? "");
+    let body: Record<string, unknown>;
+    try { body = reconciliationRequest(action, outcome, reconciliationTracking); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Thông tin đối soát không hợp lệ"); return; }
+    const confirmation = outcome === "booked"
+      ? "Xác nhận mã vận đơn này đã được ViettelPost cấp cho đơn hàng?"
+      : outcome === "not_booked"
+        ? "Chỉ xác nhận sau khi đã kiểm tra ViettelPost và chắc chắn chưa có vận đơn."
+        : outcome === "cancelled"
+          ? "Xác nhận ViettelPost đã hủy vận đơn này?"
+          : "Chỉ xác nhận sau khi đã kiểm tra ViettelPost và chắc chắn vận đơn vẫn còn hiệu lực.";
+    if (!window.confirm(confirmation)) return;
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch(`/api/dashboard/shipments/${selected.id}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Không đối soát được vận đơn");
+      setNotice(payload.ready_to_retry ? "Đã xác nhận chưa hoàn tất thao tác. Bạn có thể thử lại sau khi rà soát đơn." : "Đã đối soát trạng thái vận đơn.");
+      setReconciliationTracking("");
+      await load();
+      await refreshShipmentDetail();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Không đối soát được vận đơn"); }
+    finally { setBusy(false); }
+  }
+  const reconciliation = recordDetail?.reconciliation && typeof recordDetail.reconciliation === "object"
+    ? recordDetail.reconciliation as RecordRow
+    : null;
+
+  return <>
+    <div className="page-heading"><div><div className="eyebrow">EPIC / Quản trị</div><h1>{title}</h1><p>{descriptions[module] || "Tìm kiếm, xem và quản lý dữ liệu vận hành."}</p></div></div>
+    {notice && <div className="error-box" role="status" style={{ borderColor: "#d8e8da", background: "#f2f8f2", color: "#315e39" }}>{notice}</div>}
+    {error && <div className="error-box" role="alert">{error}</div>}
+    <section className="card">
+      <div className="toolbar"><form onSubmit={submitSearch} style={{ display: "flex", gap: 8, width: "100%", flexWrap: "wrap" }}><label htmlFor="record-search" className="sr-only">Tìm kiếm</label><input id="record-search" className="search-input" value={query} onChange={(event) => { setQuery(event.target.value); queryRef.current = event.target.value; }} placeholder="Tìm theo tên, mã hoặc email…"/>{statusChoices[module] && <><label htmlFor="record-status" className="sr-only">Lọc trạng thái</label><select id="record-status" className="search-input" value={statusFilter} onChange={(event) => { const value = event.target.value; setStatusFilter(value); setPage(1); void load(1, value); }}><option value="">Tất cả trạng thái</option>{statusChoices[module].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></>}<button className="quiet-button" type="submit">Tìm kiếm</button></form><span className="muted" aria-live="polite">{busy ? "Đang tải…" : data?.total == null ? `${data?.items?.length ?? 0} bản ghi` : `${data.total.toLocaleString("vi-VN")} bản ghi`}</span></div>
+      <div className="table-wrap"><table><thead><tr>{keys.map((key) => <th key={key}>{labels[key] || key.replaceAll("_", " ")}</th>)}<th><span className="sr-only">Chi tiết</span></th></tr></thead><tbody>
+        {data?.items?.map((row, index) => <tr key={String(row.id ?? index)}>{keys.map((key) => <td key={key}>{formatCell(key, row[key])}</td>)}<td><button className="quiet-button" type="button" onClick={() => void openRecord(row)} aria-label={`Xem chi tiết ${row.number || row.title || row.name || row.id || "bản ghi"}`}>Chi tiết</button></td></tr>)}
+        {!busy && !data?.items?.length && <tr><td colSpan={Math.max(1, keys.length + 1)} className="empty">Chưa có dữ liệu phù hợp.</td></tr>}
+      </tbody></table></div>
+      <div className="toolbar" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}><span className="muted">Trang {page}</span><div style={{ display: "flex", gap: 8 }}><button className="quiet-button" disabled={page <= 1 || busy} onClick={() => setPage((p) => p - 1)}>Trước</button><button className="quiet-button" disabled={busy || (data?.total != null ? page * 20 >= data.total : data?.items?.length !== 20)} onClick={() => setPage((p) => p + 1)}>Tiếp</button></div></div>
+    </section>
+    {selected && <div role="presentation" onClick={() => setSelected(null)} style={{ position: "fixed", inset: 0, zIndex: 30, background: "#17191455", display: "flex", justifyContent: "flex-end" }}>
+      <section role="dialog" aria-modal="true" aria-label="Chi tiết bản ghi" onClick={(event) => event.stopPropagation()} style={{ background: "white", height: "100%", width: "min(540px,100%)", overflow: "auto", padding: 24, boxShadow: "-10px 0 35px #0001" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 15, alignItems: "center" }}><h2 style={{ fontSize: 18 }}>Chi tiết {String(selected.number || selected.title || selected.name || `#${selected.id}`)}</h2><button className="quiet-button" onClick={() => setSelected(null)}>Đóng</button></div>
+        {recordDetail && Object.entries(recordDetail).filter(([key]) => !hidden.has(key) || module === "reviews" && key === "content").map(([key, value]) => <div key={key} className="alert-row"><span className="muted">{labels[key] || key.replaceAll("_", " ")}</span><strong style={{ maxWidth: key === "content" ? "75%" : "65%", textAlign: "right", wordBreak: "break-word", whiteSpace: key === "content" ? "pre-wrap" : undefined, fontWeight: key === "content" ? 400 : 600 }}>{formatCell(key, value)}</strong></div>)}
+        {module === "customers" && Array.isArray(recordDetail?.recent_orders) && <section style={{ marginTop: 18 }}><h3 style={{ fontSize: 14 }}>Lịch sử 20 đơn gần nhất</h3>{(recordDetail.recent_orders as RecordRow[]).map((order) => <div key={String(order.id)} className="alert-row"><span><strong>{String(order.number || `#${order.id}`)}</strong><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>{formatCell("date", order.date)} · {String(order.status || "")}</small></span><strong>{Number(order.total ?? 0).toLocaleString("vi-VN")} {String(order.currency || "VND")}</strong></div>)}{recordDetail.recent_orders.length === 0 && <p className="muted">Khách hàng chưa có đơn mua hàng.</p>}</section>}
+		{module === "orders" && Array.isArray(recordDetail?.items) && <section style={{ marginTop: 18 }}><h3 style={{ fontSize: 14 }}>Sản phẩm trong đơn</h3>{(recordDetail.items as RecordRow[]).map((item, index) => <div key={`${String(item.product_id)}-${index}`} className="alert-row"><span><strong>{String(item.name || "Sản phẩm")}</strong><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>SKU {String(item.sku || "—")} · {String(item.quantity || 0)} sản phẩm</small></span><strong>{Number(item.total ?? 0).toLocaleString("vi-VN")} {String(recordDetail.currency || "VND")}</strong></div>)}</section>}
+		{module === "wholesale-orders" && Array.isArray(recordDetail?.items) && <section style={{ marginTop: 18 }}><h3 style={{ fontSize: 14 }}>Sản phẩm trong đơn bán sỉ</h3>{(recordDetail.items as RecordRow[]).map((item, index) => <div key={`${String(item.product_id)}-${index}`} className="alert-row"><span><strong>{String(item.name || "Sản phẩm")}</strong><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>SKU {String(item.sku || "—")} · {String(item.quantity || 0)} sản phẩm · {String(item.unit_price || "Chưa chốt giá")}</small></span><strong>{item.line_total == null || item.line_total === "" ? "—" : Number(item.line_total).toLocaleString("vi-VN")}</strong></div>)}<p className="muted">Tổng đơn bán sỉ: {recordDetail.total == null ? "Chưa chốt giá" : Number(recordDetail.total).toLocaleString("vi-VN")}</p></section>}
+        {module === "orders" && Array.isArray(recordDetail?.notes) && <section style={{ marginTop: 18 }}><h3 style={{ fontSize: 14 }}>Ghi chú đơn hàng</h3>{(recordDetail.notes as RecordRow[]).map((note, index) => <div key={String(note.id ?? index)} className="alert-row" style={{ display: "block" }}><small className="muted">{formatCell("date", note.date_created)}{note.customer_note ? " · Gửi cho khách" : " · Nội bộ"}</small><p style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{String(note.content || "")}</p></div>)}{recordDetail.notes.length === 0 && <p className="muted">Chưa có ghi chú.</p>}</section>}
+		{module === "orders" && <div key={String(recordDetail?.revision ?? selected.id)} style={{ display: "grid", gap: 10, marginTop: 22 }}><label htmlFor="order-status">Trạng thái đơn hàng</label><select id="order-status" className="search-input" defaultValue={String(recordDetail?.status || "")}><option value="pending">Chờ thanh toán</option><option value="processing">Đang xử lý</option><option value="on-hold">Tạm giữ</option><option value="completed">Hoàn tất</option><option value="cancelled">Đã hủy</option></select><label htmlFor="order-note">Ghi chú đơn hàng</label><textarea id="order-note" className="search-input" style={{ height: 90, padding: 10 }} placeholder="Ghi chú nội bộ…"/><button className="action-button" disabled={busy || typeof recordDetail?.revision !== "string"} onClick={() => { const status = (document.getElementById("order-status") as HTMLSelectElement).value; const note = (document.getElementById("order-note") as HTMLTextAreaElement).value; if (status !== String(recordDetail?.status) && ["completed", "cancelled"].includes(status) && !window.confirm(`Xác nhận chuyển đơn sang trạng thái “${status}”?`)) return; void updateRecord({ status, note, expected_revision: recordDetail?.revision }); }}>Lưu thay đổi</button></div>}
+		{module === "wholesale-orders" && <div key={String(recordDetail?.revision ?? selected.id)} style={{ display: "grid", gap: 10, marginTop: 22 }}><label htmlFor="wholesale-order-status">Trạng thái đơn bán sỉ</label><select id="wholesale-order-status" className="search-input" defaultValue={String(recordDetail?.order_status_key || "pending")}>{Object.entries((recordDetail?.status_options ?? {}) as Record<string, string>).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><label htmlFor="wholesale-unapprove-reason">Lý do không duyệt (bắt buộc nếu không duyệt)</label><textarea id="wholesale-unapprove-reason" className="search-input" style={{ height: 80, padding: 10 }} defaultValue={String(recordDetail?.cancel_reason || "")} /><button className="action-button" disabled={busy || typeof recordDetail?.revision !== "string"} onClick={() => { const orderStatus = (document.getElementById("wholesale-order-status") as HTMLSelectElement).value; const cancelReason = (document.getElementById("wholesale-unapprove-reason") as HTMLTextAreaElement).value; if (!window.confirm(`Xác nhận chuyển đơn bán sỉ sang trạng thái “${orderStatus}”?`)) return; void updateRecord({ order_status: orderStatus, cancel_reason: cancelReason, expected_revision: recordDetail?.revision }); }}>Lưu trạng thái bán sỉ</button><p className="muted">Trạng thái thanh toán: <strong>{String(recordDetail?.payment_status || "—")}</strong>. Dashboard chỉ xem thông tin thanh toán, không xác nhận đã thanh toán.</p>{recordDetail !== null && Boolean(recordDetail.has_invoice) && typeof recordDetail.invoice_edit_url === "string" && <a href={recordDetail.invoice_edit_url} target="_blank" rel="noreferrer">Mở hồ sơ hóa đơn trong wp-admin ↗</a>}</div>}
+        {module === "reviews" && <div style={{ display: "flex", gap: 8, marginTop: 22, flexWrap: "wrap" }}><button className="action-button" disabled={busy || typeof recordDetail?.revision !== "string"} onClick={() => void updateRecord({ status: "approved", expected_revision: recordDetail?.revision })}>Duyệt đánh giá</button><button className="quiet-button" disabled={busy || typeof recordDetail?.revision !== "string"} onClick={() => void updateRecord({ status: "pending", expected_revision: recordDetail?.revision })}>Giữ chờ duyệt</button><button className="quiet-button" disabled={busy} onClick={() => void deleteRecord()}>Xóa đánh giá</button></div>}
+		{module === "leads" && <div style={{ display: "flex", gap: 8, marginTop: 22 }}><button className="quiet-button" disabled={busy || typeof recordDetail?.revision !== "string" || typeof recordDetail?._source !== "string"} onClick={() => void deleteLead()}>Xóa yêu cầu đã rà soát</button><small className="muted">Xóa vĩnh viễn bản ghi PII trong nguồn WordPress hiện có.</small></div>}
+        {module === "shipments" && <div style={{ display: "flex", gap: 8, marginTop: 22, flexWrap: "wrap" }}><button className="action-button" disabled={busy || Boolean(recordDetail?.tracking)} onClick={() => void shipmentAction("book")}>Tạo vận đơn</button>{Boolean(recordDetail?.tracking) && <><button className="quiet-button" disabled={busy} onClick={() => void shipmentAction("label")}>In nhãn</button><button className="quiet-button" disabled={busy} onClick={() => void shipmentAction("cancel")}>Hủy vận đơn</button>{recordDetail?.status_options && <><label htmlFor="shipment-status" className="sr-only">Trạng thái vận đơn thủ công</label><select id="shipment-status" className="search-input" value={manualShipmentStatus} onChange={(event) => setManualShipmentStatus(event.target.value)}>{Object.entries(recordDetail.status_options as Record<string, string>).map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}</select><button className="quiet-button" disabled={busy || !manualShipmentStatus} onClick={() => void shipmentAction("status", manualShipmentStatus)}>Cập nhật trạng thái</button></>}</>}<p className="muted" style={{ flexBasis: "100%" }}>Rà soát địa chỉ, tồn kho và trạng thái thanh toán trước khi xác nhận.</p></div>}
+        {module === "shipments" && reconciliation && (() => {
+          if (reconciliation.status === "pending") return <p className="error-box" role="status">Yêu cầu ViettelPost đang được xử lý. Hãy tải lại sau ít phút trước khi thực hiện thao tác khác.</p>;
+          if (reconciliation.status === "multiple") return <p className="error-box" role="alert">Có nhiều thao tác vận đơn chưa đối soát. Hãy xử lý đơn này trong wp-admin trước khi tiếp tục.</p>;
+          if (reconciliation.status !== "uncertain") return null;
+          return <section className="card" style={{ marginTop: 18, borderColor: "#d8b35d", background: "#fffcf3" }} aria-labelledby="shipment-reconcile-title">
+            <h3 id="shipment-reconcile-title" style={{ marginTop: 0, fontSize: 15 }}>Cần đối soát ViettelPost</h3>
+            <p className="muted">Kiểm tra đơn trong cổng ViettelPost trước. Hệ thống sẽ khóa thao tác mới đến khi bạn xác nhận kết quả.</p>
+            {reconciliation.action === "book" ? <div style={{ display: "grid", gap: 9 }}>
+              <label htmlFor="reconcile-tracking">Mã vận đơn nếu ViettelPost đã tạo</label>
+              <input id="reconcile-tracking" className="search-input" value={reconciliationTracking} onChange={(event) => setReconciliationTracking(event.target.value)} autoComplete="off" />
+              <button className="action-button" disabled={busy} onClick={() => void reconcileShipment("booked")}>Đã có vận đơn này</button>
+              <button className="quiet-button" disabled={busy} onClick={() => void reconcileShipment("not_booked")}>Đã xác nhận chưa tạo vận đơn</button>
+            </div> : reconciliation.action === "cancel" ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button className="action-button" disabled={busy} onClick={() => void reconcileShipment("cancelled")}>Đã xác nhận hủy vận đơn</button>
+              <button className="quiet-button" disabled={busy} onClick={() => void reconcileShipment("not_cancelled")}>Vận đơn vẫn còn hiệu lực</button>
+            </div> : <p role="alert">Không nhận diện được thao tác cần đối soát. Hãy xử lý đơn này trong wp-admin.</p>}
+          </section>;
+        })()}
+        {module === "products" && <ProductReview key={recordDetail?.translations ? `full-${String(selected.id)}` : `summary-${String(selected.id)}`} record={recordDetail ?? selected} busy={busy} onError={setNotice} />}
+        {module === "content" && recordDetail && <ContentEditor key={String(recordDetail.revision)} record={recordDetail} busy={busy} onSave={updateRecord} onError={setNotice} />}
+      </section>
+    </div>}
+  </>;
+}
+
+function ProductReview({ record, busy, onError }: { record: RecordRow; busy: boolean; onError: (message: string) => void }) {
+  const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
+  const product = record;
+  const [name, setName] = useState(String(product.name ?? ""));
+  const [regularPrice, setRegularPrice] = useState(String(product.regular_price ?? product.price ?? ""));
+  const [salePrice, setSalePrice] = useState(String(product.sale_price ?? ""));
+  const [sku, setSku] = useState(String(product.sku ?? ""));
+  const [description, setDescription] = useState(String(product.description ?? ""));
+  const [shortDescription, setShortDescription] = useState(String(product.short_description ?? ""));
+  const [stockQuantity, setStockQuantity] = useState(String(product.stock_quantity ?? ""));
+  const [stockStatus, setStockStatus] = useState(String(product.stock_status ?? "instock"));
+  const [manageStock, setManageStock] = useState(Boolean(product.manage_stock));
+  const [categoriesText, setCategoriesText] = useState(JSON.stringify(product.categories ?? [], null, 2));
+  const [tagsText, setTagsText] = useState(JSON.stringify(product.tags ?? [], null, 2));
+  const [imagesText, setImagesText] = useState(JSON.stringify(product.images ?? [], null, 2));
+  const [attributesText, setAttributesText] = useState(JSON.stringify(product.attributes ?? [], null, 2));
+  const productMeta = Array.isArray(product.meta_data) ? product.meta_data as RecordRow[] : [];
+  const wholesaleEnabled = productMeta.find((item) => item.key === "_epic_wholesale_enabled")?.value === "yes";
+  const wholesalePrice = productMeta.find((item) => item.key === "_epic_wholesale_price")?.value ?? "";
+  const [wholesaleIsEnabled, setWholesaleIsEnabled] = useState(wholesaleEnabled);
+  const [wholesalePriceValue, setWholesalePriceValue] = useState(String(wholesalePrice));
+  const [translationsText, setTranslationsText] = useState(JSON.stringify(record.translations ?? {}, null, 2));
+  async function requestPreview(event: FormEvent) {
+    event.preventDefault(); onError("");
+    try {
+      const changes: Record<string, unknown> = {};
+      if (name !== String(product.name ?? "")) changes.name = name;
+      if (regularPrice !== String(product.regular_price ?? product.price ?? "")) changes.regular_price = regularPrice;
+      if (salePrice !== String(product.sale_price ?? "")) changes.sale_price = salePrice;
+      if (sku !== String(product.sku ?? "")) changes.sku = sku;
+      if (description !== String(product.description ?? "")) changes.description = description;
+      if (shortDescription !== String(product.short_description ?? "")) changes.short_description = shortDescription;
+      const stock = stockQuantity === "" ? null : Number(stockQuantity);
+      if (stockQuantity !== String(product.stock_quantity ?? "")) changes.stock_quantity = stock;
+      if (manageStock !== Boolean(product.manage_stock)) changes.manage_stock = manageStock;
+      if (stockStatus !== String(product.stock_status ?? "instock")) changes.stock_status = stockStatus;
+      const categories = JSON.parse(categoriesText) as unknown[];
+      const tags = JSON.parse(tagsText) as unknown[];
+      const images = JSON.parse(imagesText) as unknown[];
+      const attributes = JSON.parse(attributesText) as unknown[];
+      if (JSON.stringify(categories) !== JSON.stringify(product.categories ?? [])) changes.categories = categories;
+      if (JSON.stringify(tags) !== JSON.stringify(product.tags ?? [])) changes.tags = tags;
+      if (JSON.stringify(images) !== JSON.stringify(product.images ?? [])) changes.images = images;
+      if (JSON.stringify(attributes) !== JSON.stringify(product.attributes ?? [])) changes.attributes = attributes;
+      if (wholesaleIsEnabled !== wholesaleEnabled || wholesalePriceValue !== String(wholesalePrice)) {
+        changes.meta_data = [
+          { key: "_epic_wholesale_enabled", value: wholesaleIsEnabled ? "yes" : "no" },
+          { key: "_epic_wholesale_price", value: wholesalePriceValue },
+        ];
+      }
+      const translations = JSON.parse(translationsText) as Record<string, unknown>;
+      const response = await fetch("/api/dashboard/product-change/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update", resource_type: "product", id: Number(product.id), changes, translations }) });
+      const result = await response.json(); if (!response.ok) throw new Error(result.error || "Không xem trước được thay đổi"); setPreview(result);
+    } catch (error) { onError(error instanceof Error ? error.message : "Không xem trước được thay đổi"); }
+  }
+  async function applyPreview() {
+    const token = preview?.preview_token;
+    if (typeof token !== "string") return;
+    if (!window.confirm("Áp dụng các trường đã xem trước cho sản phẩm?")) return;
+    try {
+      const response = await fetch("/api/dashboard/product-change/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preview_token: token }) });
+      const result = await response.json(); if (!response.ok) throw new Error(result.error || "Không lưu được thay đổi"); onError("Đã cập nhật sản phẩm."); setPreview(null);
+    } catch (error) { onError(error instanceof Error ? error.message : "Không lưu được thay đổi"); }
+  }
+  return <>
+    <form onSubmit={requestPreview} style={{ display: "grid", gap: 10, borderTop: "1px solid var(--line)", marginTop: 22, paddingTop: 18 }}>
+      <h3 style={{ margin: 0, fontSize: 14 }}>Chỉnh sửa sản phẩm</h3>
+      <label htmlFor="product-name">Tên sản phẩm</label><input id="product-name" className="search-input" value={name} onChange={(e) => setName(e.target.value)} />
+      <label htmlFor="product-sku">SKU</label><input id="product-sku" className="search-input" value={sku} onChange={(e) => setSku(e.target.value)} />
+      <label htmlFor="product-price">Giá niêm yết</label><input id="product-price" className="search-input" inputMode="decimal" value={regularPrice} onChange={(e) => setRegularPrice(e.target.value)} />
+      <label htmlFor="product-sale-price">Giá khuyến mãi</label><input id="product-sale-price" className="search-input" inputMode="decimal" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} />
+      <label htmlFor="product-description">Mô tả</label><textarea id="product-description" className="search-input" style={{ minHeight: 100, padding: 10 }} value={description} onChange={(e) => setDescription(e.target.value)} />
+      <label htmlFor="product-short-description">Mô tả ngắn</label><textarea id="product-short-description" className="search-input" style={{ minHeight: 80, padding: 10 }} value={shortDescription} onChange={(e) => setShortDescription(e.target.value)} />
+      <label htmlFor="product-stock">Số lượng tồn</label><input id="product-stock" className="search-input" inputMode="numeric" value={stockQuantity} onChange={(e) => setStockQuantity(e.target.value)} />
+      <label><input type="checkbox" checked={manageStock} onChange={(e) => setManageStock(e.target.checked)} /> Quản lý số lượng tồn</label>
+      <label htmlFor="product-stock-status">Trạng thái kho</label><select id="product-stock-status" className="search-input" value={stockStatus} onChange={(e) => setStockStatus(e.target.value)}><option value="instock">Còn hàng</option><option value="outofstock">Hết hàng</option><option value="onbackorder">Đặt trước</option></select>
+      <label htmlFor="product-categories">Danh mục (JSON WooCommerce)</label><textarea id="product-categories" className="search-input" style={{ minHeight: 80, padding: 10, fontFamily: "monospace", fontSize: 11 }} value={categoriesText} onChange={(e) => setCategoriesText(e.target.value)} />
+      <label htmlFor="product-tags">Thẻ (JSON WooCommerce)</label><textarea id="product-tags" className="search-input" style={{ minHeight: 80, padding: 10, fontFamily: "monospace", fontSize: 11 }} value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
+      <label htmlFor="product-images">Hình ảnh (JSON WooCommerce)</label><textarea id="product-images" className="search-input" style={{ minHeight: 80, padding: 10, fontFamily: "monospace", fontSize: 11 }} value={imagesText} onChange={(e) => setImagesText(e.target.value)} />
+      <label htmlFor="product-attributes">Thuộc tính (JSON WooCommerce)</label><textarea id="product-attributes" className="search-input" style={{ minHeight: 90, padding: 10, fontFamily: "monospace", fontSize: 11 }} value={attributesText} onChange={(e) => setAttributesText(e.target.value)} />
+      <fieldset style={{ border: "1px solid var(--line)", borderRadius: 7, padding: 12 }}><legend>Giá bán sỉ</legend><label><input type="checkbox" checked={wholesaleIsEnabled} onChange={(e) => setWholesaleIsEnabled(e.target.checked)} /> Cho phép bán sỉ</label><label htmlFor="product-wholesale-price" style={{ display: "block", marginTop: 8 }}>Giá cơ sở bán sỉ</label><input id="product-wholesale-price" className="search-input" inputMode="decimal" value={wholesalePriceValue} onChange={(e) => setWholesalePriceValue(e.target.value)} /></fieldset>
+      <label htmlFor="product-translations">Nội dung bảy ngôn ngữ (JSON)</label><textarea id="product-translations" className="search-input" style={{ height: 180, padding: 10, fontFamily: "monospace", fontSize: 11 }} value={translationsText} onChange={(e) => setTranslationsText(e.target.value)} />
+      <small className="muted">Mọi thay đổi đều được xem trước trước khi lưu. Thay đổi mô tả cần nội dung cho vi, en, ru, hi, zh, ko và ja.</small>
+      <button className="quiet-button" disabled={busy} type="submit">Xem trước thay đổi</button>
+      {preview && <><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", background: "#f7f7f4", padding: 12, borderRadius: 6 }}>{JSON.stringify(preview, null, 2)}</pre><button className="action-button" disabled={busy || typeof preview.preview_token !== "string"} type="button" onClick={() => void applyPreview()}>Áp dụng thay đổi đã xem</button></>}
+    </form>
+    {String(product.type) === "variable" && <VariationManager productId={Number(product.id)} onNotice={onError} />}
+  </>;
+}
+
+function VariationManager({ productId, onNotice }: { productId: number; onNotice: (message: string) => void }) {
+  const [items, setItems] = useState<RecordRow[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    setBusy(true); setError("");
+    try { const response = await fetch(`/api/dashboard/products/${productId}/variations?per_page=100`); const result = await response.json(); if (!response.ok) throw new Error(result.error || "Không tải được biến thể"); setItems(result.items ?? []); }
+    catch (e) { setError(e instanceof Error ? e.message : "Không tải được biến thể"); }
+    finally { setBusy(false); }
+  }, [productId]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
+  return <section style={{ borderTop: "1px solid var(--line)", marginTop: 22, paddingTop: 18 }}><h3 style={{ fontSize: 14 }}>Biến thể ({items.length})</h3>{error && <div className="error-box" role="alert">{error}</div>}{busy && <p className="muted">Đang tải biến thể…</p>}{items.map((item) => <VariationEditor key={String(item.id)} productId={productId} variation={item} onSaved={() => { onNotice("Đã cập nhật biến thể."); void load(); }} />)}{!busy && !error && items.length === 0 && <p className="muted">Sản phẩm chưa có biến thể.</p>}</section>;
+}
+
+function VariationEditor({ productId, variation, onSaved }: { productId: number; variation: RecordRow; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [regularPrice, setRegularPrice] = useState(String(variation.regular_price ?? ""));
+  const [salePrice, setSalePrice] = useState(String(variation.sale_price ?? ""));
+  const [stockQuantity, setStockQuantity] = useState(String(variation.stock_quantity ?? ""));
+  const [stockStatus, setStockStatus] = useState(String(variation.stock_status ?? "instock"));
+  const [manageStock, setManageStock] = useState(Boolean(variation.manage_stock));
+  const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function requestPreview() {
+    setBusy(true); setError("");
+    try {
+      const changes: Record<string, unknown> = {};
+      if (regularPrice !== String(variation.regular_price ?? "")) changes.regular_price = regularPrice;
+      if (salePrice !== String(variation.sale_price ?? "")) changes.sale_price = salePrice;
+      if (stockQuantity !== String(variation.stock_quantity ?? "")) changes.stock_quantity = stockQuantity === "" ? null : Number(stockQuantity);
+      if (stockStatus !== String(variation.stock_status ?? "instock")) changes.stock_status = stockStatus;
+      if (manageStock !== Boolean(variation.manage_stock)) changes.manage_stock = manageStock;
+      const response = await fetch("/api/dashboard/product-change/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update", resource_type: "variation", product_id: productId, id: Number(variation.id), changes, translations: {} }) });
+      const result = await response.json(); if (!response.ok) throw new Error(result.error || "Không xem trước được biến thể"); setPreview(result);
+    } catch (e) { setError(e instanceof Error ? e.message : "Không xem trước được biến thể"); }
+    finally { setBusy(false); }
+  }
+  async function applyPreview() {
+    if (typeof preview?.preview_token !== "string" || !window.confirm("Áp dụng thay đổi giá và kho cho biến thể này?")) return;
+    setBusy(true); setError("");
+    try { const response = await fetch("/api/dashboard/product-change/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preview_token: preview.preview_token }) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || "Không lưu được biến thể"); setPreview(null); onSaved(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Không lưu được biến thể"); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="card variation-card"><div className="toolbar"><span><strong>{String(variation.name || `Biến thể #${variation.id}`)}</strong><small className="muted" style={{ display: "block" }}>SKU {String(variation.sku || "—")} · {JSON.stringify(variation.attributes ?? [])}</small></span><button className="quiet-button" type="button" onClick={() => setOpen((value) => !value)}>{open ? "Đóng" : "Chỉnh sửa"}</button></div>{open && <div style={{ display: "grid", gap: 9, padding: 14 }}><label htmlFor={`variation-price-${variation.id}`}>Giá niêm yết</label><input id={`variation-price-${variation.id}`} className="search-input" inputMode="decimal" value={regularPrice} onChange={(e) => setRegularPrice(e.target.value)} /><label htmlFor={`variation-sale-${variation.id}`}>Giá khuyến mãi</label><input id={`variation-sale-${variation.id}`} className="search-input" inputMode="decimal" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} /><label htmlFor={`variation-stock-${variation.id}`}>Tồn kho</label><input id={`variation-stock-${variation.id}`} className="search-input" inputMode="numeric" value={stockQuantity} onChange={(e) => setStockQuantity(e.target.value)} /><label><input type="checkbox" checked={manageStock} onChange={(e) => setManageStock(e.target.checked)} /> Quản lý số lượng tồn</label><label htmlFor={`variation-stock-status-${variation.id}`}>Trạng thái kho</label><select id={`variation-stock-status-${variation.id}`} className="search-input" value={stockStatus} onChange={(e) => setStockStatus(e.target.value)}><option value="instock">Còn hàng</option><option value="outofstock">Hết hàng</option><option value="onbackorder">Đặt trước</option></select>{error && <div className="error-box" role="alert">{error}</div>}<button className="quiet-button" type="button" disabled={busy} onClick={() => void requestPreview()}>Xem trước biến thể</button>{preview && <><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(preview, null, 2)}</pre><button className="action-button" type="button" disabled={busy} onClick={() => void applyPreview()}>Áp dụng thay đổi</button></>}</div>}</div>;
+}
+
+function ContentEditor({ record, busy, onSave, onError }: { record: RecordRow; busy: boolean; onSave: (changes: Record<string, unknown>) => Promise<void>; onError: (message: string) => void }) {
+  const [title, setTitle] = useState(String(record.title ?? ""));
+  const [excerpt, setExcerpt] = useState(String(record.excerpt ?? ""));
+  const [content, setContent] = useState(String(record.content ?? ""));
+  const [status, setStatus] = useState(String(record.status ?? "draft"));
+  const [preview, setPreview] = useState(false);
+  async function save(nextStatus = status) {
+    if (nextStatus === "publish" && !window.confirm("Đã xem trước nội dung và muốn xuất bản bài viết này?")) return;
+    onError("");
+    await onSave({ title, excerpt, content, status: nextStatus, expected_revision: record.revision, ...(nextStatus === "publish" ? { confirm_publish: true } : {}) });
+  }
+  return <div style={{ display: "grid", gap: 10, marginTop: 22, borderTop: "1px solid var(--line)", paddingTop: 18 }}>
+    <h3 style={{ margin: 0, fontSize: 14 }}>Chỉnh sửa bài viết</h3>
+    <label htmlFor="content-title">Tiêu đề</label><input id="content-title" className="search-input" value={title} onChange={(e) => setTitle(e.target.value)} />
+    <label htmlFor="content-excerpt">Mô tả ngắn</label><textarea id="content-excerpt" className="search-input" style={{ height: 75, padding: 10 }} value={excerpt} onChange={(e) => setExcerpt(e.target.value)} />
+    <label htmlFor="content-body">Nội dung HTML</label><textarea id="content-body" className="search-input" style={{ height: 210, padding: 10, fontFamily: "monospace", fontSize: 11 }} value={content} onChange={(e) => setContent(e.target.value)} />
+    <label htmlFor="content-status">Trạng thái</label><select id="content-status" className="search-input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="draft">Bản nháp</option><option value="pending">Chờ duyệt</option><option value="private">Riêng tư</option><option value="publish">Công khai</option></select>
+    <div style={{ display: "flex", gap: 8 }}><button className="quiet-button" type="button" onClick={() => setPreview((value) => !value)}>{preview ? "Ẩn xem trước" : "Xem trước nội dung"}</button><button className="action-button" type="button" disabled={busy} onClick={() => void save()}>{status === "publish" ? "Xác nhận xuất bản" : "Lưu thay đổi"}</button></div>
+    {preview && <article className="card" style={{ padding: 16 }}><strong>{title || "Chưa có tiêu đề"}</strong><p className="muted" style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1600)}</p></article>}
+  </div>;
+}
+
+const descriptions: Record<string, string> = {
+  orders: "Kiểm tra thanh toán, thông tin giao hàng và cập nhật xử lý đơn.", shipments: "Rà soát đơn trước khi đặt, theo dõi và xử lý vận đơn ViettelPost.", products: "Danh mục sản phẩm và tình trạng kho hiện tại từ WooCommerce.", customers: "Hồ sơ khách hàng và lịch sử mua sắm.", leads: "Yêu cầu liên hệ, đăng ký nhận mẫu và yêu cầu bán sỉ.", "wholesale-orders": "Đơn đặt hàng riêng của khách bán sỉ.", content: "Bài viết và trang đang lưu trong WordPress.", marketing: "Người đăng ký bản tin và chiến dịch gửi thư.", reviews: "Đánh giá đang chờ xử lý và đã được duyệt.", finance: "Giá vốn sản phẩm và sổ theo dõi phân phối.", settings: "Trạng thái kết nối và cấu hình vận hành được hỗ trợ.",
+};
+
+function formatCell(key: string, value: unknown) {
+  if (value == null || value === "") return <span className="muted">—</span>;
+  if (key === "status") return <span className="status" data-status={String(value)}>{String(value).replaceAll("-", " ")}</span>;
+  if (["billing", "shipping"].includes(key) && typeof value === "object") { const address = value as Record<string, unknown>; return [address.first_name, address.last_name, address.company, address.address_1, address.address_2, address.city, address.state, address.postcode, address.country].filter((part) => typeof part === "string" && part.trim()).join(", ") || "Chưa có địa chỉ"; }
+  if (typeof value === "object") return <span className="muted">{Array.isArray(value) ? `${value.length} mục` : "Chi tiết"}</span>;
+  if (["total", "price", "spent"].includes(key) && Number.isFinite(Number(value))) return Number(value).toLocaleString("vi-VN");
+  if (["date", "paid_at", "modified", "created_at"].includes(key)) { const date = new Date(String(value)); if (!Number.isNaN(date.getTime())) return new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }).format(date); }
+  return String(value);
+}
