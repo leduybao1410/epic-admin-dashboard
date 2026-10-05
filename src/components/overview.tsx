@@ -67,7 +67,7 @@ export function Overview() {
       <span className="period-range" aria-live="polite">{busy ? "Đang cập nhật…" : `${from} — ${to}`}</span>
     </section>
     {error && <div className="error-box" role="alert">{error}</div>}
-    <section className="overview-performance" aria-label="Kết quả kinh doanh"><div className="section-heading"><div><div className="eyebrow">Kết quả kinh doanh</div><h2>Hiệu suất bán lẻ</h2></div><span className="muted">Theo kỳ đã chọn</span></div><div className="performance-grid">
+    <section className="overview-performance" aria-label="Kết quả kinh doanh" aria-busy={busy}><div className="section-heading"><div><div className="eyebrow">Kết quả kinh doanh</div><h2>Hiệu suất bán lẻ</h2></div><span className="muted">Theo kỳ đã chọn</span></div><div className="performance-grid">
       <Stat label="Doanh thu đã ghi nhận" value={money(summary?.revenue, summary?.currency)} hint="Đơn đã thanh toán hoặc đang xử lý" />
       <Stat label="Đơn hàng" value={count(summary?.orders)} hint="Tất cả trạng thái trong kỳ" />
     </div></section>
