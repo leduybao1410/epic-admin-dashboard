@@ -17,7 +17,7 @@ export function ThemeControl() {
     if (animate && themeChanged) {
       root.classList.add("theme-transition");
       window.clearTimeout(transitionTimer.current);
-      transitionTimer.current = window.setTimeout(() => root.classList.remove("theme-transition"), 320);
+      transitionTimer.current = window.setTimeout(() => root.classList.remove("theme-transition"), 240);
     }
     root.dataset.theme = nextTheme;
     setResolvedTheme(nextTheme);
@@ -49,7 +49,7 @@ export function ThemeControl() {
 
   return <label className="theme-control" title={`Giao diện: ${preferenceLabel}`}>
     <span className="sr-only">Giao diện</span>
-    <span className="theme-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.8} /></span>
+    <span key={`${preference}-${resolvedTheme}`} className="theme-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.8} /></span>
     <select ref={selectRef} aria-label={`Giao diện: ${preferenceLabel}`} value={preference} onChange={(event) => change(event.target.value as "system" | "light" | "dark")}>
       <option value="system">Theo thiết bị</option><option value="light">Sáng</option><option value="dark">Tối</option>
     </select>

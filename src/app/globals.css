@@ -29,7 +29,7 @@
 :root.theme-transition *::before,
 :root.theme-transition *::after {
   transition-property: background-color, border-color, color, fill, stroke, box-shadow !important;
-  transition-duration: 260ms !important;
+  transition-duration: 190ms !important;
   transition-timing-function: cubic-bezier(.2,.75,.25,1) !important;
 }
 @media(prefers-reduced-motion: reduce) {
@@ -91,7 +91,8 @@ kbd { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var
 .theme-control:hover { color: var(--ink); border-color: var(--line-strong); background: var(--surface-muted); }
 .theme-control:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .theme-control select { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; max-width: none; padding: 0; border: 0; opacity: 0; cursor: pointer; }
-.theme-icon { display: inline-flex; pointer-events: none; }
+.theme-icon { display: inline-flex; pointer-events: none; animation: theme-icon-arrive 190ms var(--ease-standard) both; }
+@keyframes theme-icon-arrive { from { opacity: .55; transform: rotate(-22deg) scale(.82); } to { opacity: 1; transform: rotate(0) scale(1); } }
 .content { width: min(100%,1560px); padding: 33px clamp(20px,3vw,44px) 64px; margin: 0 auto; }
 .page-heading { display: flex; justify-content: space-between; gap: 20px; align-items: flex-end; margin-bottom: 26px; }
 .page-heading h1 { font: 620 clamp(26px,3vw,34px)/1.15 "Inter Variable",Inter,Arial,sans-serif; letter-spacing: -.035em; margin: 0 0 7px; }
