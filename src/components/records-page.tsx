@@ -8,7 +8,7 @@ import { validateLeadDeletion } from "@/lib/business-workflows.js";
 import { columnsForResource, readVisibleColumns, recordViews, writeVisibleColumns } from "@/lib/record-views.js";
 import { appendProductRow, setProductTranslation, updateProductRow } from "@/lib/product-editor.js";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
 
 type RecordRow = Record<string, unknown>;
 type PageResult = { items?: RecordRow[]; total?: number | null; partial?: boolean };
@@ -16,7 +16,7 @@ const labels: Record<string, string> = {
   id: "Mã", number: "Mã đơn", name: "Tên", title: "Tiêu đề", date: "Ngày", paid_at: "Đã thanh toán lúc", modified: "Cập nhật", status: "Trạng thái", email_status: "Trạng thái gửi email", shipment_status: "Trạng thái vận chuyển", total: "Tổng tiền", currency: "Tiền tệ", customer: "Khách hàng", email: "Email", payment_method: "Thanh toán", transaction_id: "Mã giao dịch", shipping: "Vận chuyển", tracking: "Mã vận đơn", type: "Loại", sku: "SKU", price: "Giá", quantity: "Số lượng", stock: "Tồn kho", stock_quantity: "Số lượng tồn", orders: "Số đơn", spent: "Đã mua", company: "Công ty", phone: "Điện thoại", rating: "Điểm", product_id: "Mã sản phẩm", product_name: "Sản phẩm", author: "Người đánh giá", content: "Nội dung đánh giá", locale: "Ngôn ngữ", linked_account: "Tài khoản đã liên kết", wholesale_eligible: "Đủ điều kiện bán sỉ", created_at: "Tạo lúc", source: "Nguồn", unit_cost: "Giá vốn", updated_at: "Cập nhật lúc", distributor_name: "Nhà phân phối", amount: "Số tiền", order_id: "Mã đơn", tracking_url: "Theo dõi vận đơn", status_date: "Cập nhật trạng thái lúc", last_synced: "Đồng bộ lần cuối", service: "Dịch vụ vận chuyển", province: "Tỉnh/Thành giao", cod_amount: "Tiền thu hộ (COD)", courier_fee: "Phí vận chuyển ViettelPost", quoted_shipping: "Phí vận chuyển đã thu", needs_action: "Cần xử lý", is_cod: "Thu hộ (COD)", shipping_method: "Phương thức vận chuyển", recipient_name: "Người nhận", recipient_phone: "SĐT người nhận",
 };
 const statusLabels: Record<string, string> = { processing: "Đang xử lý", "on-hold": "Tạm giữ", pending: "Đang chờ", completed: "Hoàn tất", cancelled: "Đã hủy", refunded: "Đã hoàn tiền", failed: "Thất bại", draft: "Bản nháp", publish: "Đã xuất bản", private: "Riêng tư", approved: "Đã duyệt", unapproved: "Không duyệt", done: "Hoàn tất", sent: "Đã gửi" };
-const hidden = new Set(["password", "token", "secret", "content", "excerpt", "description", "fields", "response", "_source", "revision", "reconciliation", "status_options", "recent_orders", "items", "notes"]);
+const hidden = new Set(["password", "token", "secret", "content", "excerpt", "description", "fields", "response", "_source", "revision", "reconciliation", "status_options", "tracking_history", "recent_orders", "items", "notes"]);
 const statusChoices: Record<string, { value: string; label: string }[]> = {
   orders: [{ value: "processing", label: "Đang xử lý" }, { value: "on-hold", label: "Tạm giữ" }, { value: "pending", label: "Chờ thanh toán" }, { value: "completed", label: "Hoàn tất" }, { value: "cancelled", label: "Đã hủy" }, { value: "refunded", label: "Đã hoàn tiền" }, { value: "failed", label: "Thất bại" }],
   content: [{ value: "publish", label: "Đã xuất bản" }, { value: "draft", label: "Bản nháp" }, { value: "pending", label: "Chờ duyệt" }, { value: "private", label: "Riêng tư" }],
@@ -298,6 +298,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
             </div> : <p role="alert">Không nhận diện được thao tác cần đối soát. Hãy xử lý đơn này trong wp-admin.</p>}
           </section>;
         })()}
+        {module === "shipments" && <ShipmentTimeline key={`journey-${String(selected.id)}`} history={Array.isArray(recordDetail?.tracking_history) ? recordDetail.tracking_history as RecordRow[] : []} />}
 
         {module === "content" && recordDetail && <ContentEditor key={String(recordDetail.revision)} record={recordDetail} busy={busy} onSave={updateRecord} onError={setNotice} onDirtyChange={(dirty) => { dirtyRef.current = dirty; }} />}
       </Dialog.Content></Dialog.Portal>
@@ -503,6 +504,54 @@ function formatDetailValue(key: string, value: unknown, record: RecordRow) {
     return formatMoney(value, record.currency);
   }
   return formatCell(key, value);
+}
+
+const shipmentStages: { key: string; label: string; codes: string[] }[] = [
+  { key: "created", label: "Tạo đơn hàng", codes: ["", "102"] },
+  { key: "pending", label: "Đã nhận hàng", codes: ["103", "104", "105", "200", "202"] },
+  { key: "delivering", label: "Đang vận chuyển", codes: ["300", "400", "500", "508", "509", "550"] },
+  { key: "done", label: "Phát thành công", codes: ["501"] },
+  { key: "cancelled", label: "Đã hủy", codes: ["101", "107", "201", "503"] },
+  { key: "issue", label: "Phát thất bại", codes: ["506", "507"] },
+  { key: "returning", label: "Đang chuyển hoàn", codes: ["502", "505", "515"] },
+  { key: "returned", label: "Đã chuyển hoàn", codes: ["504"] },
+];
+
+function shipmentStageFor(status: string) {
+  const code = String(status || "");
+  return shipmentStages.find((stage) => stage.codes.includes(code)) ?? { key: "other", label: "Cập nhật khác", codes: [] };
+}
+
+function formatJourneyDate(value: string) {
+  const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+  return match ? `${match[3]}/${match[2]}/${match[1]} ${match[4]}` : String(value || "");
+}
+
+function ShipmentTimeline({ history }: { history: RecordRow[] }) {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const groups: { key: string; label: string; events: RecordRow[] }[] = [];
+  for (const event of history) {
+    const stage = shipmentStageFor(String(event.status ?? ""));
+    let group = groups.find((item) => item.key === stage.key);
+    if (!group) { group = { key: stage.key, label: stage.label, events: [] }; groups.push(group); }
+    group.events.push(event);
+  }
+  return <section className="detail-section"><h3>Hành trình đơn</h3>
+    {groups.length === 0
+      ? <p className="muted">Chưa có dữ liệu hành trình. Hành trình sẽ hiển thị khi ViettelPost gửi cập nhật trạng thái.</p>
+      : <ol className="shipment-journey">{groups.map((group) => {
+        const isOpen = !collapsed[group.key];
+        return <li className="journey-group" key={group.key}>
+          <button type="button" className="journey-group-head" aria-expanded={isOpen} onClick={() => setCollapsed((current) => ({ ...current, [group.key]: isOpen }))}>
+            <span className="journey-group-label">{group.label}</span>
+            <ChevronDown className={`journey-chevron${isOpen ? " is-open" : ""}`} size={16} aria-hidden="true" />
+          </button>
+          {isOpen && <ol className="journey-events">{group.events.map((event, index) => <li className="journey-event" key={`${String(event.status)}-${String(event.date)}-${index}`}>
+            <span className="journey-text">{formatJourneyDate(String(event.date ?? ""))}{event.note ? `: ${String(event.note)}` : ""}</span>
+          </li>)}</ol>}
+        </li>;
+      })}</ol>}
+  </section>;
 }
 
 function CopyValueButton({ value }: { value: string }) {

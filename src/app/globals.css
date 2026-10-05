@@ -195,3 +195,21 @@ tr:last-child td { border-bottom: 0; }
 .period-custom .date-picker-trigger { width: 166px; min-height: 44px; font-size: 12px; }
 @keyframes calendar-enter { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
 @media(max-width:760px) { .period-custom .date-picker-trigger { width: 100%; }.date-picker-popover { padding: 12px; }.epic-calendar .rdp-caption_label { font-size: 13px; } }
+
+/* ViettelPost shipment journey timeline (detail panel) */
+.shipment-journey { list-style: none; margin: 4px 0 0; padding: 0; }
+.journey-group { position: relative; padding-left: 26px; }
+.journey-group::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.journey-group:first-child::before { top: 19px; }
+.journey-group:last-child::before { bottom: auto; height: 19px; }
+.journey-group-head { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 2px 0; border: 0; background: none; color: var(--accent-hover); font-size: 13px; font-weight: 650; text-align: left; cursor: pointer; }
+.journey-group-head::before { content: ""; position: absolute; left: -25px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--surface); }
+.journey-group:first-child .journey-group-head::before { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--accent); }
+.journey-group-label { flex: 1; }
+.journey-chevron { flex: 0 0 auto; color: var(--muted); transform: rotate(-90deg); transition: transform var(--motion-fast); }
+.journey-chevron.is-open { transform: none; }
+.journey-events { list-style: none; margin: 0; padding: 0; }
+.journey-event { position: relative; padding: 3px 0 13px; color: var(--body); font-size: 12px; line-height: 1.55; }
+.journey-event::before { content: ""; position: absolute; left: -22px; top: 8px; width: 10px; height: 10px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--surface); }
+.journey-group:first-child .journey-event::before { border-color: var(--accent); }
+.journey-text { overflow-wrap: anywhere; }
