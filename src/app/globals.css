@@ -32,6 +32,15 @@
   transition-duration: 260ms !important;
   transition-timing-function: cubic-bezier(.2,.75,.25,1) !important;
 }
+@media(prefers-reduced-motion: reduce) {
+  :root.theme-transition,
+  :root.theme-transition *,
+  :root.theme-transition *::before,
+  :root.theme-transition *::after {
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
 * { box-sizing: border-box; }
 html { min-height: 100%; background: var(--canvas); }
 body { margin: 0; background: var(--canvas); color: var(--ink); font-family: "Inter Variable", Inter, "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 1.5; font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antialiased; }
