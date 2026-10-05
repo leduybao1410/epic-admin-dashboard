@@ -36,6 +36,13 @@ try {
   assert.equal(foreign.status(), 403);
   const csrf = await page.request.post(`${target}/api/dashboard/orders/preview`, { headers: { Origin: "https://attacker.invalid" }, data: {} });
   assert.equal(csrf.status(), 403);
+  if (process.env.SECURITY_CHECK_SSO === "1") {
+    await page.getByRole("button", { name: "Tiếp tục với WordPress" }).click();
+    await page.waitForURL((url) => url.origin === "https://admin.epicroastery.coffee", { timeout: 30000 });
+    assert.equal(new URL(page.url()).pathname, "/wp-login.php");
+    assert.ok(new URL(page.url()).searchParams.get("redirect_to")?.includes("action=epic_admin_authorize"), "SSO reaches the configured WordPress grant action");
+    console.log("Production SSO handoff reached WordPress login without a CSP form-action block.");
+  }
   console.log(`Browser CSP, hydration, nonce freshness, API cache and origin checks passed: ${target}`);
 } finally {
   await browser.close();
