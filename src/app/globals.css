@@ -216,3 +216,58 @@ tr:last-child td { border-bottom: 0; }
 .journey-event::before { content: ""; position: absolute; left: -22px; top: 8px; width: 10px; height: 10px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--surface); }
 .journey-group:first-child .journey-event::before { border-color: var(--accent); }
 .journey-text { overflow-wrap: anywhere; }
+
+
+/* Mobile Safari form and layout refinements */
+html { -webkit-text-size-adjust: 100%; }
+.main-area,.content,.detail-panel { min-width: 0; }
+.search-input { min-width: 0; max-width: 100%; }
+select.search-input,.theme-control select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236f6659' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 15px;
+}
+select.search-input { padding-right: 38px; }
+.theme-control select { padding-right: 19px; }
+:root[data-theme="dark"] select.search-input,
+:root[data-theme="dark"] .theme-control select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c0b4a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+}
+.table-wrap { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+
+@media(max-width:760px) {
+  .sidebar { padding-top: max(12px,env(safe-area-inset-top)); }
+  .topbar { padding-left: max(15px,env(safe-area-inset-left)); padding-right: max(15px,env(safe-area-inset-right)); }
+  .content { min-width: 0; }
+  .page-heading { flex-direction: column; align-items: stretch; gap: 12px; }
+  .page-heading > button { align-self: flex-start; max-width: 100%; }
+  .toolbar,.toolbar form { min-width: 0; gap: 9px; }
+  .toolbar > *,.toolbar form > * { min-width: 0; max-width: 100%; }
+  .search-input,.period-custom .search-input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 46px;
+    font-size: 16px;
+  }
+  textarea.search-input { min-height: 96px; }
+  .theme-control select { min-height: 40px; width: 76px; max-width: 88px; font-size: 16px; }
+  .coupon-form,.coupon-rule-grid { min-width: 0; gap: 9px; }
+  .coupon-form > *,.coupon-rule-grid > * { min-width: 0; max-width: 100%; }
+  .coupon-form > button { width: 100%; }
+  .detail-header { flex-wrap: wrap; }
+  .detail-actions > .search-input { width: 100%; }
+  .table-wrap { max-width: 100%; }
+  .mobile-tabs {
+    padding-left: max(8px,env(safe-area-inset-left));
+    padding-right: max(8px,env(safe-area-inset-right));
+  }
+  .mobile-more-panel {
+    left: max(8px,env(safe-area-inset-left));
+    right: max(8px,env(safe-area-inset-right));
+  }
+  .period-custom .search-input { min-height: 46px; }
+}
