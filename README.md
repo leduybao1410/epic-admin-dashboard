@@ -23,7 +23,9 @@ The plugin exposes a constrained `/wp-json/epic-admin/v1` API; it does not proxy
 
 ## Release gates and current limits
 
-The Vercel preview used for production smoke checks is protected by Vercel Authentication. The first CLI deployment was unexpectedly classified as production, so the project currently protects all deployments; the stable alias points to the preview build. The production WordPress adapter is not yet installed because Chrome file uploads are blocked by the extension's file-URL permission. No WordPress staging target is configured in this workspace, so adapter behavior against the active plugin stack, storefront persistence, existing hooks, and external service outcomes remain unverified. Do not treat the smoke deployment as a production launch.
+The admin experience is a Vietnamese operations workspace built around WooCommerce and WordPress. The production EPIC Admin Dashboard adapter is installed and active, and the full administrator sign-in flow has been verified. The dashboard has a premium warm-paper/espresso interface with system, light, and dark appearance modes. The design reference is `design-system/epic-operations/MASTER.md`.
+
+The visual redesign does not change WordPress data contracts or make the launch acceptance gate complete. No WordPress staging target is configured, so courier, email, storefront persistence, and full module acceptance still require isolated testing. Do not treat a local UI build as production acceptance.
 
 The current interface provides linked wp-admin routes for administrator/plugin management, shipping and email settings, and wholesale invoice editing. In-dashboard content/media and translation-sibling management, lead triage beyond record removal, wholesale invoice authoring/fulfillment, broad integration-setting edits, and cost-history/distributor maintenance still need fuller workflows. Sorting/filtering coverage also varies by module. These limitations must be closed or explicitly accepted before the plan's one-launch acceptance gate.
 
