@@ -40,17 +40,21 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   const campaignCollection = path.length === 2 && resource === "newsletter" && id === "campaigns";
   const campaignItem = resource === "newsletter" && id === "campaigns" && /^\d+$/.test(action ?? "") && path.length === 3;
   const campaignSend = resource === "newsletter" && id === "campaigns" && /^\d+$/.test(action ?? "") && path[3] === "send" && path.length === 4;
+  const orderPreview = path.length === 2 && resource === "orders" && id === "preview";
+  const orderApply = path.length === 2 && resource === "orders" && id === "apply";
+  const addressProvinces = path.length === 2 && resource === "address" && id === "provinces";
+  const addressWards = path.length === 2 && resource === "address" && id === "wards";
   const recordRoute = resources.has(resource) && (!id || /^\d+$/.test(id)) && !action;
-  if (!roots.has(resource) && !productChange && !productVariations && !productVariation && !shipmentAction && !wholesaleSettings && !financeExport && !couponRedemptions && !couponCreate && !campaignCollection && !campaignItem && !campaignSend && !recordRoute) {
+  if (!roots.has(resource) && !productChange && !productVariations && !productVariation && !shipmentAction && !wholesaleSettings && !financeExport && !couponRedemptions && !couponCreate && !campaignCollection && !campaignItem && !campaignSend && !orderPreview && !orderApply && !addressProvinces && !addressWards && !recordRoute) {
     return NextResponse.json({ error: "Unknown dashboard route" }, { status: 404 });
   }
   if (roots.has(resource) && (id || method !== "GET")) return NextResponse.json({ error: "Unsupported dashboard action" }, { status: 404 });
-  const allowed = (roots.has(resource) && method === "GET") || (recordRoute && (method === "GET" || (Boolean(id) && ["PATCH", "DELETE"].includes(method)))) || (couponCreate && method === "POST") || (productChange && method === "POST") || ((productVariations || productVariation || financeExport || couponRedemptions) && method === "GET") || (shipmentAction && method === "POST") || (wholesaleSettings && ["GET", "PATCH"].includes(method)) || (campaignCollection && ["GET", "POST"].includes(method)) || (campaignItem && ["GET", "PATCH"].includes(method)) || (campaignSend && method === "POST");
+  const allowed = (roots.has(resource) && method === "GET") || (recordRoute && (method === "GET" || (Boolean(id) && ["PATCH", "DELETE"].includes(method)))) || (couponCreate && method === "POST") || (productChange && method === "POST") || ((productVariations || productVariation || financeExport || couponRedemptions || addressProvinces || addressWards) && method === "GET") || (shipmentAction && method === "POST") || (wholesaleSettings && ["GET", "PATCH"].includes(method)) || (campaignCollection && ["GET", "POST"].includes(method)) || (campaignItem && ["GET", "PATCH"].includes(method)) || (campaignSend && method === "POST") || ((orderPreview || orderApply) && method === "POST");
   if (!allowed) return NextResponse.json({ error: "Unsupported dashboard action" }, { status: 405 });
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
-  const wpPath = roots.has(resource) ? resource : productChange ? `products/change/${id}` : productVariations ? `products/${id}/variations` : productVariation ? `products/${id}/variations/${path[3]}` : shipmentAction ? `shipments/${id}/action` : wholesaleSettings ? "wholesale/settings" : financeExport ? "finance/export" : couponRedemptions ? "coupons/redemptions" : couponCreate ? "coupons" : campaignCollection ? "newsletter/campaigns" : campaignItem ? `newsletter/campaigns/${action}` : campaignSend ? `newsletter/campaigns/${action}/send` : `records/${resource}${id ? `/${id}` : ""}`;
+  const wpPath = roots.has(resource) ? resource : productChange ? `products/change/${id}` : productVariations ? `products/${id}/variations` : productVariation ? `products/${id}/variations/${path[3]}` : shipmentAction ? `shipments/${id}/action` : wholesaleSettings ? "wholesale/settings" : financeExport ? "finance/export" : couponRedemptions ? "coupons/redemptions" : couponCreate ? "coupons" : campaignCollection ? "newsletter/campaigns" : campaignItem ? `newsletter/campaigns/${action}` : campaignSend ? `newsletter/campaigns/${action}/send` : orderPreview ? "orders/preview" : orderApply ? "orders/apply" : addressProvinces ? "address/provinces" : addressWards ? "address/wards" : `records/${resource}${id ? `/${id}` : ""}`;
   const query = request.nextUrl.searchParams.toString();
   let body: unknown;
   if (method !== "GET") {
@@ -61,7 +65,7 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   try {
     const forwardedHeaders: Record<string, string> = {};
     const idempotency = request.headers.get("idempotency-key");
-    if (idempotency && (shipmentAction || couponCreate || campaignCollection && method === "POST" || campaignSend)) forwardedHeaders["Idempotency-Key"] = idempotency;
+    if (idempotency && (shipmentAction || couponCreate || orderApply || campaignCollection && method === "POST" || campaignSend)) forwardedHeaders["Idempotency-Key"] = idempotency;
     const response = await wordpressRequest(`${wpPath}${query ? `?${query}` : ""}`, { method, token, body, headers: forwardedHeaders });
     if (financeExport) {
       const exportPayload = response as { filename?: string; data_base64?: string };

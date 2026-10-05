@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeCouponRedemptionFilters, validateCouponDraft, validateLeadDeletion, validateWholesaleOrderChange, validateNewsletterCampaign } from "../src/lib/business-workflows.js";
+import { normalizeCouponRedemptionFilters, validateCouponDraft, validateLeadDeletion, validateWholesaleOrderChange, validateNewsletterCampaign, validateManualOrderDraft } from "../src/lib/business-workflows.js";
 
 test("wholesale workflow allows supported order statuses only", () => {
   assert.deepEqual(validateWholesaleOrderChange({ order_status: "approved" }), { order_status: "approved" });
@@ -55,4 +55,61 @@ test("lead removal requires a reviewed record revision and explicit confirmation
   assert.deepEqual(validateLeadDeletion({ expected_revision: "rev-1", confirm_delete: true }), { expected_revision: "rev-1", confirm_delete: true });
   assert.throws(() => validateLeadDeletion({ expected_revision: "rev-1", confirm_delete: false }), /confirm/i);
   assert.throws(() => validateLeadDeletion({ confirm_delete: true }), /reload/i);
+});
+
+test("manual direct order requires a named, phone-reachable customer with a structured address", () => {
+  const draft = validateManualOrderDraft({
+    customer: { first_name: "Lan", last_name: "Nguyễn", phone: "0901234567", email: "", address_1: "12 Lê Lợi", province_name: "TP. Hồ Chí Minh" },
+    fulfillment: "courier", shipping_fee: 30000,
+    items: [{ product_id: 10, quantity: 2, unit_price: 120000 }],
+  });
+  assert.equal(draft.fulfillment, "courier");
+  assert.equal(draft.shipping_fee, 30000);
+  assert.deepEqual(draft.items[0], { product_id: 10, variation_id: 0, quantity: 2, unit_price: 120000, override_reason: "" });
+  assert.throws(() => validateManualOrderDraft({ customer: { first_name: "", last_name: "", phone: "0901234567", address_1: "12 Lê Lợi", province_name: "HN" }, items: [{ product_id: 1, quantity: 1 }] }), /name/i);
+  assert.throws(() => validateManualOrderDraft({ customer: { first_name: "Lan", phone: "abc", address_1: "12 Lê Lợi", province_name: "HN" }, items: [{ product_id: 1, quantity: 1 }] }), /phone/i);
+  assert.throws(() => validateManualOrderDraft({ customer: { first_name: "Lan", phone: "0901234567", address_1: "12 Lê Lợi", province_name: "" }, items: [{ product_id: 1, quantity: 1 }] }), /province/i);
+});
+
+test("self-delivery forces a zero shipping fee and honors structured address fields", () => {
+  const draft = validateManualOrderDraft({
+    customer: { first_name: "Bảo", phone: "0900000000", address_1: "1 Nguyễn Huệ", province_name: "Hà Nội", province_id: "01", ward_id: "00001", ward_name: "Phường A" },
+    fulfillment: "self", shipping_fee: 50000,
+    items: [{ product_id: 5, quantity: 1 }],
+  });
+  assert.equal(draft.fulfillment, "self");
+  assert.equal(draft.shipping_fee, 0);
+  assert.equal(draft.customer.province_id, 1);
+  assert.equal(draft.customer.ward_id, 1);
+});
+
+test("manual order rejects an empty item list and bad quantities", () => {
+  const base = { customer: { first_name: "Lan", phone: "0901234567", address_1: "12 Lê Lợi", province_name: "HN" } };
+  assert.throws(() => validateManualOrderDraft({ ...base, items: [] }), /products/i);
+  assert.throws(() => validateManualOrderDraft({ ...base, items: [{ product_id: 1, quantity: 0 }] }), /quantity/i);
+  assert.throws(() => validateManualOrderDraft({ ...base, items: [{ product_id: 0, quantity: 1 }] }), /product/i);
+});
+
+test("manual discount requires a reason and respects the percent bound", () => {
+  const base = { customer: { first_name: "Lan", phone: "0901234567", address_1: "12 Lê Lợi", province_name: "HN" }, items: [{ product_id: 1, quantity: 1 }] };
+  assert.throws(() => validateManualOrderDraft({ ...base, manual_discount: { enabled: true, type: "percent", value: 10, reason: "" } }), /reason/i);
+  assert.throws(() => validateManualOrderDraft({ ...base, manual_discount: { enabled: true, type: "percent", value: 150, reason: "VIP" } }), /discount/i);
+  assert.deepEqual(validateManualOrderDraft({ ...base, manual_discount: { enabled: true, type: "fixed", value: 20000, reason: " Khách quen " } }).manual_discount, { type: "fixed", value: 20000, reason: "Khách quen" });
+});
+
+test("manual order caps coupons and fee lines and can carry an internal note", () => {
+  const draft = validateManualOrderDraft({
+    customer: { first_name: "Lan", phone: "0901234567", address_1: "12 Lê Lợi", province_name: "HN" },
+    items: [{ product_id: 1, quantity: 1 }],
+    coupon_codes: Array.from({ length: 12 }, (_, index) => `CODE${index}`),
+    fee_lines: [{ name: "Phí đóng gói", amount: 5000 }],
+    note: "Giao buổi chiều",
+  });
+  assert.equal(draft.coupon_codes.length, 10);
+  assert.deepEqual(draft.fee_lines, [{ name: "Phí đóng gói", amount: 5000 }]);
+  assert.equal(draft.note, "Giao buổi chiều");
+  assert.throws(() => validateManualOrderDraft({
+    customer: { first_name: "Lan", phone: "0901234567", address_1: "12 Lê Lợi", province_name: "HN" },
+    items: [{ product_id: 1, quantity: 1 }], fee_lines: [{ name: "", amount: 1000 }],
+  }), /fee/i);
 });

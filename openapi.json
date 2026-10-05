@@ -87,6 +87,114 @@
           }
         }
       },
+      "DirectOrderDraft": {
+        "type": "object",
+        "required": [
+          "customer",
+          "items"
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "update"
+            ],
+            "default": "create"
+          },
+          "order_id": {
+            "type": "integer",
+            "description": "Required when action=update."
+          },
+          "expected_revision": {
+            "type": "string",
+            "description": "Required when action=update."
+          },
+          "customer": {
+            "type": "object",
+            "required": [
+              "first_name",
+              "phone",
+              "address_1",
+              "province_name"
+            ],
+            "properties": {
+              "first_name": { "type": "string" },
+              "last_name": { "type": "string" },
+              "phone": { "type": "string" },
+              "email": { "type": "string", "format": "email", "description": "Optional. Present links or creates a WooCommerce customer; absent keeps the order as a guest." },
+              "address_1": { "type": "string" },
+              "address_2": { "type": "string" },
+              "province_id": { "type": "integer" },
+              "province_name": { "type": "string" },
+              "ward_id": { "type": "integer" },
+              "postcode": { "type": "string" }
+            }
+          },
+          "fulfillment": {
+            "enum": [
+              "courier",
+              "self"
+            ],
+            "description": "courier books a ViettelPost shipment later; self zeroes the shipping fee."
+          },
+          "shipping_fee": {
+            "type": "number",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "product_id",
+                "quantity"
+              ],
+              "properties": {
+                "product_id": { "type": "integer" },
+                "variation_id": { "type": "integer" },
+                "quantity": { "type": "integer", "minimum": 1, "maximum": 10000 },
+                "unit_price": { "type": ["number", "null"], "description": "Optional catalog-price override." },
+                "override_reason": { "type": "string", "maxLength": 500 }
+              }
+            }
+          },
+          "coupon_codes": {
+            "type": "array",
+            "maxItems": 10,
+            "items": { "type": "string" }
+          },
+          "manual_discount": {
+            "type": ["object", "null"],
+            "required": [
+              "enabled",
+              "type",
+              "value",
+              "reason"
+            ],
+            "properties": {
+              "enabled": { "const": true },
+              "type": { "enum": ["percent", "fixed"] },
+              "value": { "type": "number", "minimum": 0 },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+            }
+          },
+          "fee_lines": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": ["name", "amount"],
+              "properties": {
+                "name": { "type": "string" },
+                "amount": { "type": "number", "minimum": 0 }
+              }
+            }
+          },
+          "note": { "type": "string", "maxLength": 4000 }
+        }
+      },
       "RevisionUpdate": {
         "type": "object",
         "required": [
@@ -944,6 +1052,111 @@
           },
           "413": {
             "description": "Narrow the export to 10,000 rows or fewer"
+          }
+        }
+      }
+    },
+    "/orders/preview": {
+      "post": {
+        "summary": "Validate and price a direct (phone/Zalo) COD order without saving",
+        "description": "Recomputes line prices, coupons and totals server-side from the live catalog and returns a short-lived preview token plus warnings. Only direct retail orders are supported; it never creates a SePay payment confirmation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectOrderDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recomputed items, totals, warnings and a preview token"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "409": {
+            "description": "Stale revision for an update preview"
+          }
+        }
+      }
+    },
+    "/orders/apply": {
+      "post": {
+        "summary": "Create or update a reviewed direct COD order",
+        "description": "Consumes a single-use preview token. Creates the order on-hold (COD), reduces stock immediately and triggers the order-received email when a billing email is present. Requires an idempotency key.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "preview_token"
+                ],
+                "properties": {
+                  "preview_token": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created or updated order: { id, number, status, total, currency }"
+          },
+          "409": {
+            "description": "Preview expired, revision conflict, or duplicate mutation"
+          }
+        }
+      }
+    },
+    "/address/provinces": {
+      "get": {
+        "summary": "List ViettelPost provinces for the structured address picker",
+        "responses": {
+          "200": {
+            "description": "{ items: [{ id, name }] }"
+          },
+          "503": {
+            "description": "ViettelPost shipping plugin unavailable"
+          }
+        }
+      }
+    },
+    "/address/wards": {
+      "get": {
+        "summary": "List ViettelPost wards for a province",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "province_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ items: [{ id, name }] }"
+          },
+          "503": {
+            "description": "ViettelPost shipping plugin unavailable"
           }
         }
       }

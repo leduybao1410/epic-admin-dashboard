@@ -1,6 +1,10 @@
 const WHOLESALE_STATUSES = new Set(["pending", "approved", "done", "unapproved"]);
 const RECIPIENT_FILTERS = new Set(["all", "vi", "en"]);
 const COUPON_REDEMPTION_STATUSES = new Set(["active", "removed", "all"]);
+const DIRECT_FULFILLMENTS = new Set(["courier", "self"]);
+const MANUAL_DISCOUNT_TYPES = new Set(["percent", "fixed"]);
+
+function text(value) { return typeof value === "string" ? value.trim() : ""; }
 
 function validCalendarDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -76,4 +80,61 @@ export function validateNewsletterCampaign(input, { sending = false } = {}) {
   if (!subject || !body.replace(/<[^>]*>/g, "").trim()) throw new Error("Vietnamese subject and body are required.");
   if (!RECIPIENT_FILTERS.has(recipient)) throw new Error("Choose a supported recipient group.");
   return { subject_vi: subject, body_vi: body, recipient_filter: recipient };
+}
+
+export function validateManualOrderDraft(input = {}) {
+  const customer = input.customer && typeof input.customer === "object" ? input.customer : {};
+  const firstName = text(customer.first_name);
+  const lastName = text(customer.last_name);
+  const phone = text(customer.phone);
+  const email = text(customer.email);
+  const address1 = text(customer.address_1);
+  const provinceName = text(customer.province_name ?? customer.city);
+  if (!`${firstName} ${lastName}`.trim()) throw new Error("Enter the customer name.");
+  if (!/^[0-9+().\-\s]{8,20}$/.test(phone)) throw new Error("Enter a valid customer phone number.");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address or leave it blank.");
+  if (!address1) throw new Error("Enter the street address.");
+  if (!provinceName) throw new Error("Choose the province/city.");
+  const fulfillment = DIRECT_FULFILLMENTS.has(input.fulfillment) ? input.fulfillment : "courier";
+  let shippingFee = Number(input.shipping_fee ?? 0);
+  if (!Number.isFinite(shippingFee) || shippingFee < 0 || shippingFee > 100000000) throw new Error("Shipping fee must be between 0 and 100,000,000.");
+  if (fulfillment === "self") shippingFee = 0;
+  const rawItems = Array.isArray(input.items) ? input.items : [];
+  if (!rawItems.length || rawItems.length > 50) throw new Error("Add between 1 and 50 products to the order.");
+  const items = rawItems.map((raw) => {
+    const productId = Math.trunc(Number(raw?.product_id));
+    const variationId = Math.trunc(Number(raw?.variation_id ?? 0));
+    const quantity = Math.trunc(Number(raw?.quantity));
+    if (!Number.isInteger(productId) || productId < 1) throw new Error("Each line needs a product.");
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000) throw new Error("Each line needs a quantity between 1 and 10,000.");
+    const hasPrice = raw?.unit_price !== undefined && raw?.unit_price !== null && raw?.unit_price !== "";
+    const unitPrice = hasPrice ? Number(raw.unit_price) : null;
+    if (hasPrice && (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1000000000)) throw new Error("Line prices must be between 0 and 1,000,000,000.");
+    return { product_id: productId, variation_id: variationId > 0 ? variationId : 0, quantity, unit_price: unitPrice, override_reason: text(raw?.override_reason).slice(0, 500) };
+  });
+  const couponCodes = (Array.isArray(input.coupon_codes) ? input.coupon_codes : []).map((code) => text(code)).filter(Boolean).slice(0, 10);
+  let manualDiscount = null;
+  if (input.manual_discount && input.manual_discount.enabled) {
+    const type = MANUAL_DISCOUNT_TYPES.has(input.manual_discount.type) ? input.manual_discount.type : "fixed";
+    const value = Number(input.manual_discount.value ?? 0);
+    const reason = text(input.manual_discount.reason);
+    if (!Number.isFinite(value) || value < 0 || (type === "percent" && value > 100)) throw new Error("Enter a discount between 0 and 100 percent, or a non-negative amount.");
+    if (!reason) throw new Error("Provide a reason for the manual discount.");
+    manualDiscount = { type, value, reason: reason.slice(0, 500) };
+  }
+  const feeLines = (Array.isArray(input.fee_lines) ? input.fee_lines : []).slice(0, 20).map((line) => {
+    const name = text(line?.name);
+    const amount = Number(line?.amount ?? 0);
+    if (!name || !Number.isFinite(amount) || amount < 0 || amount > 100000000) throw new Error("Each fee needs a name and a non-negative amount.");
+    return { name, amount };
+  });
+  return {
+    customer: {
+      first_name: firstName, last_name: lastName, phone, email, address_1: address1, address_2: text(customer.address_2),
+      province_id: Math.trunc(Number(customer.province_id ?? 0)) || 0, province_name: provinceName,
+      ward_id: Math.trunc(Number(customer.ward_id ?? 0)) || 0, postcode: text(customer.postcode),
+    },
+    fulfillment, shipping_fee: shippingFee, items, coupon_codes: couponCodes,
+    manual_discount: manualDiscount, fee_lines: feeLines, note: text(input.note).slice(0, 4000),
+  };
 }
