@@ -37,7 +37,7 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   const wholesaleSettings = path.length === 2 && resource === "wholesale" && id === "settings";
   const financeExport = path.length === 2 && resource === "finance" && id === "export";
   const couponRedemptions = path.length === 2 && resource === "coupons" && id === "redemptions";
-  const couponCreate = path.length === 1 && resource === "coupons";
+  const couponCreate = path.length === 1 && resource === "coupons" && method === "POST";
   const campaignCollection = path.length === 2 && resource === "newsletter" && id === "campaigns";
   const campaignItem = resource === "newsletter" && id === "campaigns" && /^\d+$/.test(action ?? "") && path.length === 3;
   const campaignSend = resource === "newsletter" && id === "campaigns" && /^\d+$/.test(action ?? "") && path[3] === "send" && path.length === 4;
