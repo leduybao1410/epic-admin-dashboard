@@ -39,7 +39,10 @@ export function CouponManager() {
       const filters = new URLSearchParams({ page: String(query.page), per_page: String(pageSize) });
       if (query.search.trim()) filters.set("search", query.search.trim());
       if (query.status) filters.set("status", query.status);
-      window.history.replaceState(null, "", `${window.location.pathname}?${filters}`);
+      const url = new URL(window.location.href);
+      for (const key of ["page", "per_page", "search", "status"]) url.searchParams.delete(key);
+      filters.forEach((value, key) => url.searchParams.set(key, value));
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
       const response = await fetch(`/api/dashboard/coupons?${filters}`);
       const data: ListResult & { error?: string } = await response.json();
       if (!response.ok) throw new Error(data.error || "Không tải được mã giảm giá");
