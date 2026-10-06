@@ -118,6 +118,7 @@ function SearchableSelect({
         aria-autocomplete="list"
         aria-expanded={open && suggestions.length > 0}
         aria-controls={listboxId}
+        aria-activedescendant={open && activeIndex >= 0 && suggestions[activeIndex] ? `${listboxId}-${activeIndex}` : undefined}
         value={query}
         placeholder={placeholder}
         disabled={disabled}
@@ -146,6 +147,29 @@ function SearchableSelect({
         }}
         className="search-input"
       />
+      {open && query.trim() !== "" && suggestions.length === 0 && (
+        <ul
+          role="listbox"
+          aria-label="Không có kết quả"
+          style={{
+            position: "absolute",
+            insetInline: 0,
+            top: "100%",
+            zIndex: 40,
+            margin: "4px 0 0",
+            padding: "9px 11px",
+            listStyle: "none",
+            borderRadius: 10,
+            border: "1px solid var(--line-strong)",
+            background: "var(--surface)",
+            boxShadow: "var(--shadow-sm)",
+            color: "var(--muted)",
+            fontSize: 13,
+          }}
+        >
+          <li>Không tìm thấy kết quả</li>
+        </ul>
+      )}
       {open && suggestions.length > 0 && (
         <ul
           id={listboxId}
@@ -169,6 +193,7 @@ function SearchableSelect({
           {suggestions.map((option, index) => (
             <li
               key={option.id}
+              id={`${listboxId}-${index}`}
               role="option"
               aria-selected={index === activeIndex}
               onMouseDown={(event) => {

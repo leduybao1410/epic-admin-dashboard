@@ -88,13 +88,15 @@ try {
     await ward.fill("");
     await ward.fill("phuong");
     await page.keyboard.press("ArrowDown");
+    assert.ok(await ward.getAttribute("aria-activedescendant"), `${theme} ${width}: aria-activedescendant set`);
     await page.keyboard.press("Enter");
     const afterKeyboard = JSON.parse(await page.locator("#state").textContent());
     assert.equal(afterKeyboard.pid, "LD");
     assert.ok(afterKeyboard.wid, `${theme} ${width}: keyboard selected a ward`);
 
-    // A half-typed non-match clears the committed selection.
+    // Empty-state hint, then a half-typed non-match clears the committed selection.
     await ward.fill("zzzz");
+    await page.getByRole("listbox", { name: "Không có kết quả" }).waitFor();
     await page.locator(".page-heading").click();
     await page.waitForTimeout(250);
     const cleared = JSON.parse(await page.locator("#state").textContent());
