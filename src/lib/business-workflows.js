@@ -47,6 +47,14 @@ export function validateCouponDraft(input) {
   return { code, discount_type: type, amount, status };
 }
 
+export function validateCouponDraftForSave(input, confirmed = false) {
+  return validateCouponDraft({ ...input, confirm_publish: input.status !== "publish" || confirmed });
+}
+
+export function couponDraftFromRecord(coupon) {
+  return Object.fromEntries(Object.entries(coupon).filter(([key]) => key !== "id" && key !== "revision"));
+}
+
 export function validateLeadDeletion(input) {
   if (typeof input.expected_revision !== "string" || !input.expected_revision.trim()) throw new Error("Reload the lead before removing it.");
   if (input.confirm_delete !== true) throw new Error("Confirm the reviewed lead removal.");

@@ -4,7 +4,7 @@ import { DatePicker } from "./date-picker";
 
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { validateCouponDraft } from "@/lib/business-workflows.js";
+import { couponDraftFromRecord, validateCouponDraftForSave } from "@/lib/business-workflows.js";
 
 type AdvancedRules = {
   first_order_only: boolean; allowlist: string; schedule_days: string[]; schedule_start: string; schedule_end: string;
@@ -55,7 +55,7 @@ export function CouponManager() {
   function setFromCoupon(coupon: Coupon) {
     setSelected(coupon);
     setEditorOpen(true);
-    setForm({ ...coupon, email_restrictions: coupon.email_restrictions ?? [], product_ids: coupon.product_ids ?? [], excluded_product_ids: coupon.excluded_product_ids ?? [] });
+    setForm({ ...(couponDraftFromRecord(coupon) as CouponForm), email_restrictions: coupon.email_restrictions ?? [], product_ids: coupon.product_ids ?? [], excluded_product_ids: coupon.excluded_product_ids ?? [] });
     setNotice(""); setError("");
   }
 
@@ -76,10 +76,11 @@ export function CouponManager() {
 
   async function save(event: React.FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
-    let validated: ReturnType<typeof validateCouponDraft>;
-    try { validated = validateCouponDraft(form); }
+    const confirmed = form.status !== "publish" || window.confirm(`Xác nhận xuất bản coupon “${form.code}”? Coupon sẽ được áp dụng tại nơi bán có hỗ trợ mã này.`);
+    if (!confirmed) return;
+    let validated: ReturnType<typeof validateCouponDraftForSave>;
+    try { validated = validateCouponDraftForSave(form, confirmed); }
     catch (e) { setError(e instanceof Error ? e.message : "Kiểm tra lại thông tin coupon"); return; }
-    if (validated.status === "publish" && !window.confirm(`Xác nhận xuất bản coupon “${form.code}”? Coupon sẽ được áp dụng tại nơi bán có hỗ trợ mã này.`)) return;
     const { advanced_rules, ...nativeFields } = form;
     const body: Record<string, unknown> = {
       ...nativeFields, ...validated,

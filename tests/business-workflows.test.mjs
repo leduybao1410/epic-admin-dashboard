@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeCouponRedemptionFilters, validateCouponDraft, validateLeadDeletion, validateWholesaleOrderChange, validateNewsletterCampaign, validateManualOrderDraft } from "../src/lib/business-workflows.js";
+import { normalizeCouponRedemptionFilters, validateCouponDraft, validateCouponDraftForSave, couponDraftFromRecord, validateLeadDeletion, validateWholesaleOrderChange, validateNewsletterCampaign, validateManualOrderDraft } from "../src/lib/business-workflows.js";
 
 test("wholesale workflow allows supported order statuses only", () => {
   assert.deepEqual(validateWholesaleOrderChange({ order_status: "approved" }), { order_status: "approved" });
@@ -49,6 +49,16 @@ test("coupon drafts validate codes, discount limits and explicit publication rev
   assert.throws(() => validateCouponDraft({ code: "SAVE", discount_type: "fixed_cart", amount: -1 }), /non-negative/i);
   assert.throws(() => validateCouponDraft({ code: "SAVE", discount_type: "fixed_cart", amount: 10, status: "publish" }), /confirm/i);
   assert.equal(validateCouponDraft({ code: "SAVE", discount_type: "fixed_cart", amount: 10, status: "publish", confirm_publish: true }).status, "publish");
+});
+
+test("coupon publication validation accepts only after the user confirms", () => {
+  const coupon = { code: "FREESHIP", discount_type: "fixed_cart", amount: 0, status: "publish" };
+  assert.throws(() => validateCouponDraftForSave(coupon, false), /confirm/i);
+  assert.deepEqual(validateCouponDraftForSave(coupon, true), { code: "FREESHIP", discount_type: "fixed_cart", amount: 0, status: "publish" });
+});
+
+test("coupon edit form omits record identity and revision metadata", () => {
+  assert.deepEqual(couponDraftFromRecord({ id: 42, revision: "rev-1", code: "FREESHIP", amount: 0 }), { code: "FREESHIP", amount: 0 });
 });
 
 test("lead removal requires a reviewed record revision and explicit confirmation", () => {
