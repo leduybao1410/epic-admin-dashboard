@@ -18,7 +18,7 @@ const labels: Record<string, string> = {
 };
 const sourceLabels: Record<string, string> = { direct: "Điện thoại / Direct" };
 const statusLabels: Record<string, string> = { processing: "Đang xử lý", "on-hold": "Tạm giữ", pending: "Đang chờ", completed: "Hoàn tất", cancelled: "Đã hủy", refunded: "Đã hoàn tiền", failed: "Thất bại", draft: "Bản nháp", publish: "Đã xuất bản", private: "Riêng tư", approved: "Đã duyệt", unapproved: "Không duyệt", done: "Hoàn tất", sent: "Đã gửi" };
-const hidden = new Set(["password", "token", "secret", "content", "excerpt", "description", "fields", "response", "_source", "revision", "reconciliation", "status_options", "tracking_history", "recent_orders", "items", "notes", "shipment", "weight", "dimensions", "shipping_required", "shipping_taxable", "shipping_class", "shipping_class_id", "customer_note"]);
+const hidden = new Set(["password", "token", "secret", "content", "excerpt", "description", "fields", "response", "_source", "revision", "reconciliation", "status_options", "tracking_history", "cost_breakdown", "recent_orders", "items", "notes", "shipment", "weight", "dimensions", "shipping_required", "shipping_taxable", "shipping_class", "shipping_class_id", "customer_note"]);
 const statusChoices: Record<string, { value: string; label: string }[]> = {
   orders: [{ value: "processing", label: "Đang xử lý" }, { value: "on-hold", label: "Tạm giữ" }, { value: "pending", label: "Chờ thanh toán" }, { value: "completed", label: "Hoàn tất" }, { value: "cancelled", label: "Đã hủy" }, { value: "refunded", label: "Đã hoàn tiền" }, { value: "failed", label: "Thất bại" }],
   content: [{ value: "publish", label: "Đã xuất bản" }, { value: "draft", label: "Bản nháp" }, { value: "pending", label: "Chờ duyệt" }, { value: "private", label: "Riêng tư" }],
@@ -293,6 +293,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
         {module === "reviews" && <div className="detail-actions record-edit-actions" style={{ display: "flex", gap: 8, marginTop: 22, flexWrap: "wrap" }}><button className="action-button" disabled={busy || typeof recordDetail?.revision !== "string"} onClick={() => void updateRecord({ status: "approved", expected_revision: recordDetail?.revision })}>Duyệt đánh giá</button><button className="quiet-button" disabled={busy || typeof recordDetail?.revision !== "string"} onClick={() => void updateRecord({ status: "pending", expected_revision: recordDetail?.revision })}>Giữ chờ duyệt</button><button className="quiet-button" disabled={busy} onClick={() => void deleteRecord()}>Xóa đánh giá</button></div>}
 		{module === "leads" && <div className="detail-actions record-edit-actions" style={{ display: "flex", gap: 8, marginTop: 22 }}><button className="quiet-button" disabled={busy || typeof recordDetail?.revision !== "string" || typeof recordDetail?._source !== "string"} onClick={() => void deleteLead()}>Xóa yêu cầu đã rà soát</button><small className="muted">Xóa vĩnh viễn bản ghi PII trong nguồn WordPress hiện có.</small></div>}
         {module === "shipments" && String(recordDetail?.customer_note || "").trim() ? <section className="detail-section"><h3>Ghi chú giao hàng</h3><p style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{String(recordDetail?.customer_note || "")}</p></section> : null}
+        {module === "shipments" && Boolean(recordDetail?.cost_breakdown) && typeof recordDetail?.cost_breakdown === "object" && <ShipmentCostBreakdown key={`cost-${String(selected.id)}`} breakdown={recordDetail?.cost_breakdown as RecordRow} currency={String(recordDetail?.currency || "VND")} />}
         {module === "shipments" && <div style={{ display: "flex", gap: 8, marginTop: 22, flexWrap: "wrap" }}><button className="action-button" disabled={busy || Boolean(recordDetail?.tracking)} onClick={() => void shipmentAction("book")}>Tạo vận đơn</button>{Boolean(recordDetail?.tracking) && <><button className="quiet-button" disabled={busy} onClick={() => void shipmentAction("label")}>In nhãn</button><button className="quiet-button" disabled={busy} onClick={() => void shipmentAction("cancel")}>Hủy vận đơn</button>{recordDetail?.status_options && <><label htmlFor="shipment-status" className="sr-only">Trạng thái vận đơn thủ công</label><select id="shipment-status" className="search-input" value={manualShipmentStatus} onChange={(event) => setManualShipmentStatus(event.target.value)}>{Object.entries(recordDetail.status_options as Record<string, string>).map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}</select><button className="quiet-button" disabled={busy || !manualShipmentStatus} onClick={() => void shipmentAction("status", manualShipmentStatus)}>Cập nhật trạng thái</button></>}</>}<p className="muted" style={{ flexBasis: "100%" }}>Rà soát địa chỉ, tồn kho và trạng thái thanh toán trước khi xác nhận.</p></div>}
         {module === "shipments" && reconciliation && (() => {
           if (reconciliation.status === "pending") return <p className="error-box" role="status">Yêu cầu ViettelPost đang được xử lý. Hãy tải lại sau ít phút trước khi thực hiện thao tác khác.</p>;
@@ -561,6 +562,44 @@ function ShipmentStatusBadge({ code }: { code: string }) {
 function formatJourneyDate(value: string) {
   const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}:\d{2})/);
   return match ? `${match[3]}/${match[2]}/${match[1]} ${match[4]}` : String(value || "");
+}
+
+const shipmentPaymentLabels: Record<string, string> = {
+  "1": "Không thu hộ",
+  "2": "Thu hộ tiền hàng + cước",
+  "3": "Thu hộ tiền hàng (cước trừ vào COD)",
+  "4": "Thu hộ tiền cước",
+};
+
+function formatWeight(value: unknown) {
+  const grams = Number(value);
+  if (!Number.isFinite(grams) || grams <= 0) return "";
+  return grams >= 1000 ? `${(grams / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} kg` : `${grams.toLocaleString("vi-VN")} g`;
+}
+
+/** Itemized ViettelPost shipping charge (adapter `cost_breakdown`). */
+function ShipmentCostBreakdown({ breakdown, currency }: { breakdown: RecordRow; currency: string }) {
+  const money = (key: string) => Number(breakdown[key] ?? 0);
+  const has = (key: string) => breakdown[key] != null && breakdown[key] !== "";
+  const total = money("total");
+  const codAmount = money("cod_amount");
+  const paymentType = String(breakdown.payment_type ?? "");
+  const weight = formatWeight(breakdown.weight_g);
+  const feeRows: { label: string; value: number }[] = [{ label: "Cước chính", value: money("main_fee") }];
+  if (has("fuel_surcharge") && money("fuel_surcharge") !== 0) feeRows.push({ label: "Phụ phí xăng dầu (PXD)", value: money("fuel_surcharge") });
+  if (has("cod_fee") && money("cod_fee") !== 0) feeRows.push({ label: "Phí thu hộ (COD)", value: money("cod_fee") });
+  if (has("vat") && money("vat") !== 0) feeRows.push({ label: "Thuế GTGT (VAT)", value: money("vat") });
+  return <section className="detail-section"><h3>Chi tiết cước phí (ViettelPost)</h3>
+    {feeRows.map((row) => <div className="alert-row" key={row.label}><span className="muted">{row.label}</span><strong>{formatMoney(row.value, currency)}</strong></div>)}
+    <div className="alert-row" style={{ borderTop: "1px solid var(--line-strong)", fontWeight: 700 }}><span className="muted">Tổng cước</span><strong>{formatMoney(total, currency)}</strong></div>
+    {has("cod_amount") ? <div className="alert-row"><span className="muted">Tiền thu hộ (COD)</span><strong>{formatMoney(codAmount, currency)}</strong></div> : null}
+    {has("cod_amount") && paymentType === "3" ? <div className="alert-row"><span className="muted">Thực nhận (COD − tổng cước)</span><strong>{formatMoney(codAmount - total, currency)}</strong></div> : null}
+    {paymentType ? <div className="alert-row"><span className="muted">Hình thức thu</span><strong>{shipmentPaymentLabels[paymentType] ?? `Loại ${paymentType}`}</strong></div> : null}
+    {weight ? <div className="alert-row"><span className="muted">Khối lượng</span><strong>{weight}</strong></div> : null}
+    {has("service") ? <div className="alert-row"><span className="muted">Dịch vụ</span><strong>{String(breakdown.service)}</strong></div> : null}
+    {has("last_courier") ? <div className="alert-row"><span className="muted">Nhân viên phát</span><strong>{String(breakdown.last_courier)}{has("last_courier_phone") ? ` · ${String(breakdown.last_courier_phone)}` : ""}</strong></div> : null}
+    {has("updated_at") ? <div className="alert-row"><span className="muted">Cập nhật cước lúc</span><strong>{formatCell("date", breakdown.updated_at)}</strong></div> : null}
+  </section>;
 }
 
 function ShipmentTimeline({ history }: { history: RecordRow[] }) {
