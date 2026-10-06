@@ -1,5 +1,5 @@
 export const recordViews = Object.freeze({
-  orders: { columns: ["number", "customer", "date", "total", "payment_method", "source", "status"] },
+  orders: { columns: ["number", "customer", "date", "total", "payment_method", "source", "shipment_status", "status"] },
   shipments: { columns: ["number", "customer", "date", "tracking", "shipment_status", "status"] },
   products: { columns: ["name", "type", "sku", "price", "stock", "stock_quantity", "status"] },
   customers: { columns: ["name", "email", "orders", "spent"] },

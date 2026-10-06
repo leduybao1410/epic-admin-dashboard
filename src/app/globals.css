@@ -123,6 +123,9 @@ tr:last-child td { border-bottom: 0; }
 .status[data-status="publish"],.status[data-status="completed"],.status[data-status="approved"],.status[data-status="sent"] { background: var(--success-bg); color: var(--success); }
 .status[data-status="pending"],.status[data-status="processing"],.status[data-status="draft"],.status[data-status="on-hold"] { background: var(--warning-bg); color: var(--warning); }
 .status[data-status="failed"],.status[data-status="cancelled"],.status[data-status="unapproved"] { background: var(--danger-bg); color: var(--danger); }
+.status[data-status="done"] { background: var(--success-bg); color: var(--success); }
+.status[data-status="delivering"],.status[data-status="returning"],.status[data-status="issue"] { background: var(--warning-bg); color: var(--warning); }
+.status[data-status="returned"] { background: var(--danger-bg); color: var(--danger); }
 .empty,.empty-state { padding: 38px 20px; text-align: center; color: var(--muted); }
 .error-box,.success-box,.warning-box { padding: 13px 16px; margin: 14px 0; border: 1px solid; border-radius: 11px; }
 .error-box { border-color: color-mix(in srgb,var(--danger) 32%,var(--line)); background: var(--danger-bg); color: var(--danger); }
