@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RecordsPage } from "@/components/records-page";
 import { NewsletterCampaigns } from "@/components/newsletter-campaigns";
@@ -16,6 +16,7 @@ const options: Record<string, { id: string; label: string; resource?: string }[]
 };
 
 export function RecordsHub({ module, title }: { module: "finance" | "marketing" | "wholesale"; title: string }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const requested = searchParams.get("view");
   const tab = options[module].find((item) => item.id === requested)?.id ?? options[module][0].id;
@@ -23,7 +24,7 @@ export function RecordsHub({ module, title }: { module: "finance" | "marketing" 
   return <>
     <div className="page-heading"><div><div className="eyebrow">EPIC / Quản trị</div><h1>{title}</h1><p>{module === "finance" ? "Giá vốn, nhà phân phối và sổ lợi nhuận hiện có." : module === "wholesale" ? "Đơn hàng riêng, khách được cấp quyền và mức giá bán sỉ." : "Người đăng ký, chiến dịch bản tin và mã giảm giá."}</p></div></div>
     <div role="tablist" aria-label={title} style={{ display: "flex", gap: 6, marginBottom: 14, overflowX: "auto" }}>
-      {options[module].map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? "action-button" : "quiet-button"} onClick={() => { const url = new URL(window.location.href); url.searchParams.set("view", item.id); window.history.pushState(null, "", `${url.pathname}${url.search}`); }}>{item.label}</button>)}
+      {options[module].map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? "action-button" : "quiet-button"} onClick={() => { const url = new URL(window.location.href); url.searchParams.set("view", item.id); for (const key of ["page", "per_page", "source", "search", "status", "record"]) url.searchParams.delete(key); router.push(`${url.pathname}${url.search}`); }}>{item.label}</button>)}
     </div>
     {current.id === "campaigns" ? <NewsletterCampaigns /> : current.id === "redemptions" ? <CouponRedemptions /> : current.id === "coupons" ? <CouponManager /> : current.id === "wholesale-settings" ? <WholesaleSettingsPage /> : current.id === "ledger" ? <FinanceLedger /> : <RecordsPage key={current.resource} module={current.resource === "wholesale-orders" ? "wholesale-orders" : module} title={current.label} resource={current.resource ?? current.id} />}
   </>;
