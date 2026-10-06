@@ -82,6 +82,14 @@ test("dashboard direct orders persist the selected ward name into address_2", { 
   assert.match(adapter, /'ward_name' => \$ward_name/);
 });
 
+test("order detail returns the structured province/ward so the edit form can prefill", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  assert.match(adapter, /update_meta_data\( '_epic_ward_name', \$ward_name \)/);
+  assert.match(adapter, /'province_id' => \(int\) \$order->get_meta\( '_epic_vtp_province_id' \)/);
+  assert.match(adapter, /'ward_id' => \(int\) \$order->get_meta\( '_epic_ward_id' \)/);
+  assert.match(adapter, /'ward_name' => \(string\) \$order->get_meta\( '_epic_ward_name' \)/);
+});
+
 test("WordPress adapter uses the existing product review store", () => {
   const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
   const reviewsPlugin = new URL("../../wordpress-plugins/epic-product-reviews/includes/class-store.php", import.meta.url);

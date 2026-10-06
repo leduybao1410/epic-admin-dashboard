@@ -56,10 +56,10 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
   const [address1, setAddress1] = useState(String(initialAddress.address_1 ?? ""));
   const [address2, setAddress2] = useState(String(initialAddress.address_2 ?? ""));
   const [postcode, setPostcode] = useState(String(initialAddress.postcode ?? ""));
-  const [provinceId, setProvinceId] = useState("");
+  const [provinceId, setProvinceId] = useState(order?.province_id ? String(order.province_id) : "");
   const [provinceName, setProvinceName] = useState(String(initialAddress.city ?? initialAddress.state ?? ""));
-  const [wardId, setWardId] = useState("");
-  const [wardName, setWardName] = useState(String(initialAddress.ward_name ?? ""));
+  const [wardId, setWardId] = useState(order?.ward_id ? String(order.ward_id) : "");
+  const [wardName, setWardName] = useState(String(order?.ward_name ?? initialAddress.ward_name ?? ""));
   const [fulfillment, setFulfillment] = useState<Fulfillment>(String(order?.fulfillment ?? "") === "self" ? "self" : "courier");
   const [shippingFee, setShippingFee] = useState(String(order?.shipping_fee ?? ""));
   const [items, setItems] = useState<LineItem[]>(() => orderItems.map((item) => ({
