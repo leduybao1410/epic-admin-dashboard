@@ -77,6 +77,10 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   } catch (error) {
     const status = typeof error === "object" && error && "status" in error ? Number(error.status) : 503;
     const message = error instanceof Error ? error.message : "WordPress request failed";
-    return NextResponse.json({ error: message }, { status: Number.isInteger(status) ? status : 503 });
+    const payload = typeof error === "object" && error && "payload" in error ? error.payload : null;
+    const code = payload && typeof payload === "object" && "code" in payload && typeof payload.code === "string" && /^[a-z0-9_]{1,80}$/.test(payload.code)
+      ? payload.code
+      : undefined;
+    return NextResponse.json({ error: message, ...(code ? { code } : {}) }, { status: Number.isInteger(status) ? status : 503 });
   }
 }
