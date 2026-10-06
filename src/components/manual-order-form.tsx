@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { validateManualOrderDraft } from "@/lib/business-workflows.js";
+import { ProvinceSelect, WardSelect, type AddressOption } from "@/components/address-select";
 import { Search, Trash2, X } from "lucide-react";
 
 type RecordRow = Record<string, unknown>;
-
-type Option = { id: string; name: string };
 
 type LineItem = {
   product_id: number;
@@ -60,6 +59,7 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
   const [provinceId, setProvinceId] = useState("");
   const [provinceName, setProvinceName] = useState(String(initialAddress.city ?? initialAddress.state ?? ""));
   const [wardId, setWardId] = useState("");
+  const [wardName, setWardName] = useState(String(initialAddress.ward_name ?? ""));
   const [fulfillment, setFulfillment] = useState<Fulfillment>(String(order?.fulfillment ?? "") === "self" ? "self" : "courier");
   const [shippingFee, setShippingFee] = useState(String(order?.shipping_fee ?? ""));
   const [items, setItems] = useState<LineItem[]>(() => orderItems.map((item) => ({
@@ -85,36 +85,28 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
   const [searching, setSearching] = useState(false);
   const [pendingVariation, setPendingVariation] = useState<{ product: RecordRow; variations: RecordRow[] } | null>(null);
 
-  const [provinces, setProvinces] = useState<Option[]>([]);
-  const [wards, setWards] = useState<Option[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<RecordRow | null>(null);
 
+  // Edit mode: resolve the province id from the saved province name so the ward
+  // picker can load and `_epic_vtp_province_id` is preserved on save. Create
+  // mode sets the id directly from the picker.
   useEffect(() => {
+    if (provinceId || !provinceName) return;
     let active = true;
     void (async () => {
       try {
         const response = await fetch("/api/dashboard/address/provinces");
         const payload = await response.json();
-        if (active && response.ok) { const list = (payload.items ?? []) as Option[]; setProvinces(list); const match = list.find((option) => option.name === provinceName); if (match) setProvinceId(match.id); }
+        if (active && response.ok) {
+          const match = ((payload.items ?? []) as AddressOption[]).find((option) => option.name === provinceName);
+          if (match) setProvinceId(match.id);
+        }
       } catch { /* Province data is optional; staff can retry by reopening the form. */ }
     })();
     return () => { active = false; };
-  }, [provinceName]);
-
-  useEffect(() => {
-    if (!provinceId) return;
-    let active = true;
-    void (async () => {
-      try {
-        const response = await fetch(`/api/dashboard/address/wards?province_id=${encodeURIComponent(provinceId)}`);
-        const payload = await response.json();
-        if (active && response.ok) setWards((payload.items ?? []) as Option[]);
-      } catch { /* Ward list is optional. */ }
-    })();
-    return () => { active = false; };
-  }, [provinceId]);
+  }, [provinceId, provinceName]);
 
   async function searchProducts(event?: FormEvent) {
     event?.preventDefault();
@@ -167,7 +159,7 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
     const normalized = validateManualOrderDraft({
       customer: {
         first_name: firstName, last_name: lastName, phone, email, address_1: address1, address_2: address2,
-        province_id: provinceId, province_name: provinceName, ward_id: wardId, postcode,
+        province_id: provinceId, province_name: provinceName, ward_id: wardId, ward_name: wardName, postcode,
       },
       fulfillment,
       shipping_fee: shippingFee === "" ? 0 : Number(shippingFee),
@@ -194,7 +186,7 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
     } catch (e) { setError(e instanceof Error ? e.message : "Không xem trước được đơn hàng"); }
     finally { setBusy(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstName, lastName, phone, email, address1, address2, provinceId, provinceName, wardId, postcode, fulfillment, shippingFee, items, couponText, discountEnabled, discountType, discountValue, discountReason, feeLines, note, mode, order]);
+  }, [firstName, lastName, phone, email, address1, address2, provinceId, provinceName, wardId, wardName, postcode, fulfillment, shippingFee, items, couponText, discountEnabled, discountType, discountValue, discountReason, feeLines, note, mode, order]);
 
   async function applyPreview() {
     if (typeof preview?.preview_token !== "string") return;
@@ -228,8 +220,8 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
         <label>Email (tùy chọn)<input className="search-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       </div>
       <small className="muted">Có email sẽ tự tạo hoặc liên kết tài khoản khách hàng. Không có email thì đơn là khách vãng lai và không gửi email xác nhận.</small>
-      <label>Tỉnh/Thành phố *<select className="search-input" value={provinceId} onChange={(e) => { const option = provinces.find((entry) => entry.id === e.target.value); setProvinceId(e.target.value); setProvinceName(option?.name ?? ""); setWardId(""); setWards([]); }}><option value="">— Chọn tỉnh/thành —</option>{provinces.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
-      <label>Phường/Xã<select className="search-input" value={wardId} onChange={(e) => setWardId(e.target.value)} disabled={!provinceId}><option value="">— Chọn phường/xã —</option>{wards.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
+      <label>Tỉnh/Thành phố *<ProvinceSelect initialName={provinceName} placeholder="Nhập để tìm tỉnh/thành…" onChange={(id, name) => { setProvinceId(id); setProvinceName(name); setWardId(""); setWardName(""); }} /></label>
+      <label>Phường/Xã<WardSelect key={provinceId} provinceId={provinceId} initialName={wardName} placeholder={provinceId ? "Nhập để tìm phường/xã…" : "Chọn tỉnh/thành trước"} onChange={(id, name) => { setWardId(id); setWardName(name); }} /></label>
       <label>Địa chỉ *<input className="search-input" value={address1} onChange={(e) => setAddress1(e.target.value)} /></label>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 8 }}>
         <label>Địa chỉ bổ sung<input className="search-input" value={address2} onChange={(e) => setAddress2(e.target.value)} /></label>

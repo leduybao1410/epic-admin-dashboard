@@ -91,6 +91,7 @@ test("self-delivery forces a zero shipping fee and honors structured address fie
   assert.equal(draft.shipping_fee, 0);
   assert.equal(draft.customer.province_id, 1);
   assert.equal(draft.customer.ward_id, 1);
+  assert.equal(draft.customer.ward_name, "Phường A");
 });
 
 test("manual order rejects an empty item list and bad quantities", () => {

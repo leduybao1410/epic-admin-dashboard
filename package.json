@@ -12,6 +12,7 @@
     "test": "node --import tsx --test tests/*.test.mjs",
     "coverage": "c8 --check-coverage --all --include src/lib/session.js --include src/lib/security-policy.js --include src/lib/shipment-reconciliation.js --include src/lib/overview-query.js --include src/lib/business-workflows.js --lines 80 --functions 80 --branches 80 --reporter=text node --test tests/session.test.mjs tests/security-policy.test.mjs tests/shipment-reconciliation.test.mjs tests/overview-query.test.mjs tests/business-workflows.test.mjs",
     "test:calendar:browser": "npm run build && node tests/calendar.browser.mjs",
+    "test:address:browser": "npm run build && node tests/address-select.browser.mjs",
     "test:security:browser": "node tests/security.browser.mjs"
   },
   "dependencies": {

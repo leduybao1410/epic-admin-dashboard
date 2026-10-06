@@ -140,7 +140,7 @@ export function validateManualOrderDraft(input = {}) {
     customer: {
       first_name: firstName, last_name: lastName, phone, email, address_1: address1, address_2: text(customer.address_2),
       province_id: Math.trunc(Number(customer.province_id ?? 0)) || 0, province_name: provinceName,
-      ward_id: Math.trunc(Number(customer.ward_id ?? 0)) || 0, postcode: text(customer.postcode),
+      ward_id: Math.trunc(Number(customer.ward_id ?? 0)) || 0, ward_name: text(customer.ward_name), postcode: text(customer.postcode),
     },
     fulfillment, shipping_fee: shippingFee, items, coupon_codes: couponCodes,
     manual_discount: manualDiscount, fee_lines: feeLines, note: text(input.note).slice(0, 4000),

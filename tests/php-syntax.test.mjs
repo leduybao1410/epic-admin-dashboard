@@ -48,6 +48,40 @@ test("dashboard shipment search resolves an exact ViettelPost tracking code", { 
   assert.match(adapter, /'key' => Epic_VTP_Order_Meta_Box::META_ORDER_NUMBER, 'value' => \$tracking_lookup/);
 });
 
+test("dashboard shipment detail exposes the ViettelPost cost breakdown with a push-history backfill", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  assert.match(adapter, /'cost_breakdown' => self::shipment_cost_breakdown\( \$order \)/);
+  assert.match(adapter, /private static function shipment_cost_breakdown\( \$order \)/);
+  assert.match(adapter, /Epic_VTP_Client::get_push_history\( \$tracking \)/);
+  assert.match(adapter, /Epic_VTP_Client::parse_cost_breakdown\( \$latest \)/);
+
+  const vieRoot = new URL("../../wordpress-plugins/epic-viettelpost-shipping/", import.meta.url);
+  const client = fs.readFileSync(new URL("includes/class-vtp-client.php", vieRoot), "utf8");
+  assert.match(client, /public static function get_push_history\( \$order_number \)/);
+  assert.match(client, /public static function parse_cost_breakdown\( array \$data \)/);
+  assert.match(client, /list-data-push-his\?orderNumber=/);
+  const webhook = fs.readFileSync(new URL("includes/class-webhook.php", vieRoot), "utf8");
+  assert.match(webhook, /META_COST_BREAKDOWN/);
+  assert.match(webhook, /META_TRACKING_HISTORY/);
+});
+
+test("dashboard direct orders use HPOS-safe address setters and verify persistence", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  assert.match(adapter, /set_billing_address\( \$address \)/);
+  assert.match(adapter, /set_shipping_address\( \$address \)/);
+  assert.match(adapter, /private static function direct_order_is_persisted\( \$order_id \)/);
+  assert.match(adapter, /direct_order_is_persisted\( \$order_id \)/);
+  assert.match(adapter, /catch \( \\Throwable \$e \)/);
+  assert.doesNotMatch(adapter, /set_address\( \$address, 'billing' \);\s*\$order->set_address/);
+});
+
+test("dashboard direct orders persist the selected ward name into address_2", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  assert.match(adapter, /\$ward_name = isset\( \$customer\['ward_name'\] \)/);
+  assert.match(adapter, /\$address_2 = '' !== \$ward_name \? \$ward_name : \$extra/);
+  assert.match(adapter, /'ward_name' => \$ward_name/);
+});
+
 test("WordPress adapter uses the existing product review store", () => {
   const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
   const reviewsPlugin = new URL("../../wordpress-plugins/epic-product-reviews/includes/class-store.php", import.meta.url);

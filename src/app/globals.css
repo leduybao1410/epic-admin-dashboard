@@ -222,7 +222,7 @@ tr:last-child td { border-bottom: 0; }
 .date-picker-clear { min-height: 44px; padding: 0 8px; background: transparent; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; }
 .date-picker-clear:hover:not(:disabled) { color: var(--danger); }.date-picker-clear:disabled { opacity: .4; cursor: not-allowed; }
 .period-custom .date-picker-trigger { width: 166px; min-height: 44px; font-size: 12px; }
-@keyframes calendar-enter { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes calendar-enter { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } } @keyframes calendar-exit { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-4px) scale(.98); } }
 @media(max-width:760px) { .period-custom .date-picker-trigger { width: 100%; }.date-picker-popover { padding: 12px; }.epic-calendar .rdp-caption_label { font-size: 13px; } }
 
 /* ViettelPost shipment journey timeline (detail panel) */
