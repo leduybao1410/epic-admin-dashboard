@@ -6,6 +6,7 @@ import { RecordsPage } from "@/components/records-page";
 import { NewsletterCampaigns } from "@/components/newsletter-campaigns";
 import { WholesaleSettingsPage } from "@/components/wholesale-settings";
 import { FinanceLedger } from "@/components/finance-ledger";
+import Link from "next/link";
 import { CouponRedemptions } from "@/components/coupon-redemptions";
 import { CouponManager } from "@/components/coupon-manager";
 
@@ -58,7 +59,7 @@ export function SettingsPage() {
         <div className="alert-row"><span>Người dùng, plugin và thông tin đăng nhập</span><a href="https://admin.epicroastery.coffee/wp-admin/" target="_blank" rel="noreferrer">Mở wp-admin ↗</a></div>
       </section>
     </div>
-    <section className="card" style={{ marginTop: 16 }}><div className="toolbar"><strong>Nhật ký thao tác</strong><span className="muted">Ghi tên trường thay đổi, không lưu giá trị</span></div><div className="table-wrap"><table><thead><tr><th>Thời điểm</th><th>Hành động</th><th>Bản ghi</th><th>Kết quả</th></tr></thead><tbody>{audit.map((item) => <tr key={item.id}><td>{new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(`${item.created_at}Z`))}</td><td>{item.action}</td><td>{item.resource} {item.record_id && `#${item.record_id}`}</td><td><span className="status" data-status={item.outcome === "success" ? "approved" : "failed"}>{item.outcome}</span></td></tr>)}{!audit.length && <tr><td colSpan={4} className="empty">Chưa có thao tác được ghi nhận.</td></tr>}</tbody></table></div></section>
+    <section className="card" style={{ marginTop: 16 }}><div className="toolbar"><strong>Nhật ký thao tác</strong><span className="muted">Ghi tên trường thay đổi, không lưu giá trị</span><Link className="quiet-button audit-all-link" href="/audit">Xem toàn bộ lịch sử</Link></div><div className="table-wrap"><table><thead><tr><th>Thời điểm</th><th>Hành động</th><th>Bản ghi</th><th>Kết quả</th></tr></thead><tbody>{audit.map((item) => <tr key={item.id}><td>{new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(`${item.created_at}Z`))}</td><td>{item.action}</td><td>{item.resource} {item.record_id && `#${item.record_id}`}</td><td><span className="status" data-status={item.outcome === "success" ? "approved" : "failed"}>{item.outcome}</span></td></tr>)}{!audit.length && <tr><td colSpan={4} className="empty">Chưa có thao tác được ghi nhận.</td></tr>}</tbody></table></div></section>
   </>;
 }
 

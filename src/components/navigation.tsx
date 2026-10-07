@@ -5,19 +5,19 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Activity, Boxes, ChevronDown, Command, Home, Menu, Package, Search, Settings2, ShoppingBag, Truck, Users, X } from "lucide-react";
+import { Activity, Boxes, ChevronDown, Command, FileClock, Home, Menu, Package, Search, Settings2, ShoppingBag, Truck, Users, X } from "lucide-react";
 import { modules } from "@/lib/modules";
 import { detectRecordCode, mapLookupItems } from "@/lib/record-lookup.js";
 
 type LookupResult = { kind: "order" | "shipment"; id: number; label: string; sublabel: string; href: string };
 
-const icons = { overview: Home, orders: ShoppingBag, shipments: Truck, products: Package, customers: Users, leads: Users, "wholesale-orders": Boxes, content: Package, marketing: Activity, reviews: Activity, finance: Activity, settings: Settings2 };
+const icons = { overview: Home, orders: ShoppingBag, shipments: Truck, products: Package, customers: Users, leads: Users, "wholesale-orders": Boxes, content: Package, marketing: Activity, reviews: Activity, finance: Activity, settings: Settings2, audit: FileClock };
 const groups = [
   { label: "Tổng quan", ids: ["overview"] },
   { label: "Vận hành", ids: ["orders", "shipments", "wholesale-orders"] },
   { label: "Quan hệ khách hàng", ids: ["customers", "leads", "reviews"] },
   { label: "Danh mục & tiếp thị", ids: ["products", "content", "marketing"] },
-  { label: "Quản lý", ids: ["finance", "settings"] },
+  { label: "Quản lý", ids: ["finance", "audit", "settings"] },
 ];
 
 function normalize(value: string) {

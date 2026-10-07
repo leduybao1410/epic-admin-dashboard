@@ -11,6 +11,7 @@ export const modules = [
   { id: "reviews", label: "Đánh giá", href: "/reviews", resource: "reviews" },
   { id: "finance", label: "Tài chính", href: "/finance", resource: "costs" },
   { id: "settings", label: "Cài đặt kinh doanh", href: "/settings", resource: "health" },
+  { id: "audit", label: "Nhật ký thao tác", href: "/audit", resource: "audit" },
 ] as const;
 
 export const moduleTitles: Record<string, string> = Object.fromEntries(modules.map(({ id, label }) => [id, label]));
