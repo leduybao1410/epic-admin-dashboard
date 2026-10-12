@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { reconciliationRequest } from "@/lib/shipment-reconciliation";
+import { ExistingShipmentLink } from "@/components/existing-shipment-link";
 import { validateLeadDeletion } from "@/lib/business-workflows.js";
 import { columnsForResource, readVisibleColumns, recordViews, writeVisibleColumns } from "@/lib/record-views.js";
 import { appendProductRow, setProductTranslation, updateProductRow } from "@/lib/product-editor.js";
@@ -41,6 +42,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
   const dataRef = useRef<PageResult | null>(null);
   const [recordDetail, setRecordDetail] = useState<RecordRow | null>(null);
   const [reconciliationTracking, setReconciliationTracking] = useState("");
+  const [linkingShipment, setLinkingShipment] = useState(false);
   const [manualShipmentStatus, setManualShipmentStatus] = useState("");
   const [notice, setNotice] = useState("");
   const [visibleColumns, setVisibleColumns] = useState<Record<string, string[]>>({});
@@ -62,7 +64,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
       window.history.pushState(null, "", `${current.pathname}${current.search}`);
       pushedDetailRef.current = true;
     }
-    setSelected(row); setRecordDetail(row); setNotice(""); setReconciliationTracking(""); setManualShipmentStatus(String(row.shipment_status_code ?? ""));
+    setSelected(row); setRecordDetail(row); setNotice(""); setReconciliationTracking(""); setLinkingShipment(false); setManualShipmentStatus(String(row.shipment_status_code ?? ""));
     if (row.id) {
       const detailsUrl = new URL(`/api/dashboard/${endpoint}/${row.id}`, window.location.origin);
       if (typeof row._source === "string") detailsUrl.searchParams.set("source", row._source);
@@ -99,6 +101,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
         const recordId = new URL(window.location.href).searchParams.get("record");
         const row = recordId && payload.items?.find((item: RecordRow) => String(item.id ?? "") === recordId);
         if (row) void openRecord(row, false);
+        else if (module === "shipments" && recordId && /^\d+$/.test(recordId)) void openRecord({ id: Number(recordId), number: `#${recordId}` }, false);
       }
     } catch (e) { if (requestId === requestSeq.current) setError(e instanceof Error ? e.message : "Không tải được dữ liệu"); }
     finally { if (requestId === requestSeq.current) setBusy(false); }
@@ -227,6 +230,29 @@ export function RecordsPage({ module, title, resource }: { module: string; title
     } catch (e) { setNotice(e instanceof Error ? e.message : "Không hoàn tất được thao tác vận chuyển"); await refreshShipmentDetail(); }
     finally { setBusy(false); }
   }
+  async function linkExistingShipment(body: Record<string, unknown>) {
+    if (!selected?.id) return;
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch(`/api/dashboard/shipments/${selected.id}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Không liên kết được vận đơn");
+      setLinkingShipment(false);
+      setNotice(`Đã liên kết vận đơn ${String(payload.trackingCode || body.tracking)} với đơn hàng.`);
+      await load();
+      if (resource === "shipments") await refreshShipmentDetail();
+      else {
+        const refreshed = await fetch(`/api/dashboard/${endpoint}/${selected.id}`);
+        if (refreshed.ok) setRecordDetail(await refreshed.json());
+      }
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Không liên kết được vận đơn");
+    } finally { setBusy(false); }
+  }
   async function reconcileShipment(outcome: "booked" | "not_booked" | "cancelled" | "not_cancelled") {
     if (!selected?.id || !recordDetail) return;
     const action = String((recordDetail.reconciliation as RecordRow | undefined)?.action ?? "");
@@ -283,7 +309,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
         {module === "products" && <ProductReview key={recordDetail?.translations ? `full-${String(selected.id)}` : `summary-${String(selected.id)}`} record={recordDetail ?? selected} busy={busy} onError={setNotice} onDirtyChange={(dirty) => { dirtyRef.current = dirty; }} />}
         {recordDetail && <section className="detail-section"><h3>Thông tin bản ghi</h3>{Object.entries(recordDetail).filter(([key]) => !hidden.has(key) || module === "reviews" && key === "content").map(([key, value]) => <div key={key} className="alert-row"><span className="muted">{labels[key] || key.replaceAll("_", " ")}</span><strong style={{ maxWidth: key === "content" ? "75%" : "65%", textAlign: "right", wordBreak: "break-word", whiteSpace: key === "content" ? "pre-wrap" : undefined, fontWeight: key === "content" ? 400 : 600 }}>{formatDetailValue(key, value, recordDetail)}</strong></div>)}</section>}
         {module === "products" && <section className="detail-section"><h3>Vận chuyển</h3><a className="quiet-button" style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none" }} href="/shipments" target="_blank" rel="noreferrer">Mở trang vận chuyển <ArrowRight size={15} aria-hidden="true" /></a></section>}
-        {module === "orders" && <section className="detail-section"><h3>Vận chuyển</h3>{String(recordDetail?.customer_note || "").trim() ? <div className="alert-row"><span className="muted">Ghi chú giao hàng</span><strong style={{ maxWidth: "65%", textAlign: "right", wordBreak: "break-word", whiteSpace: "pre-wrap", fontWeight: 400 }}>{String(recordDetail?.customer_note || "")}</strong></div> : null}{orderShipment ? <><div className="alert-row"><span className="muted">Trạng thái vận chuyển</span><strong><ShipmentStatusBadge code={String(orderShipment.status_code ?? "")} /></strong></div>{orderShipment.tracking ? <div className="alert-row"><span className="muted">Mã vận đơn</span><strong>{formatDetailValue("tracking", orderShipment.tracking, {})}</strong></div> : null}{orderShipment.expected_delivery ? <div className="alert-row"><span className="muted">Dự kiến giao</span><strong>{formatCell("date", orderShipment.expected_delivery)}</strong></div> : null}{orderShipment.last_synced ? <div className="alert-row"><span className="muted">Đồng bộ lần cuối</span><strong>{formatCell("date", orderShipment.last_synced)}</strong></div> : null}{orderShipment.needs_action ? <div className="alert-row"><span className="muted">Cần xử lý</span><strong>{String(orderShipment.needs_action)}</strong></div> : null}</> : <p className="muted">Đơn chưa có vận đơn ViettelPost.</p>}<a className="quiet-button" style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none" }} href={`/shipments?search=${encodeURIComponent(String(recordDetail?.number ?? selected.number ?? ""))}&record=${encodeURIComponent(String(selected.id ?? ""))}`} target="_blank" rel="noreferrer">Xem chi tiết vận chuyển <ArrowRight size={15} aria-hidden="true" /></a></section>}
+        {module === "orders" && <section className="detail-section"><h3>Vận chuyển</h3>{String(recordDetail?.customer_note || "").trim() ? <div className="alert-row"><span className="muted">Ghi chú giao hàng</span><strong style={{ maxWidth: "65%", textAlign: "right", wordBreak: "break-word", whiteSpace: "pre-wrap", fontWeight: 400 }}>{String(recordDetail?.customer_note || "")}</strong></div> : null}{orderShipment ? <><div className="alert-row"><span className="muted">Trạng thái vận chuyển</span><strong><ShipmentStatusBadge code={String(orderShipment.status_code ?? "")} /></strong></div>{orderShipment.tracking ? <div className="alert-row"><span className="muted">Mã vận đơn</span><strong>{formatDetailValue("tracking", orderShipment.tracking, {})} {formatDetailValue("tracking_url", orderShipment.tracking_url, {})}</strong></div> : null}{orderShipment.expected_delivery ? <div className="alert-row"><span className="muted">Dự kiến giao</span><strong>{formatCell("date", orderShipment.expected_delivery)}</strong></div> : null}{orderShipment.last_synced ? <div className="alert-row"><span className="muted">Đồng bộ lần cuối</span><strong>{formatCell("date", orderShipment.last_synced)}</strong></div> : null}{orderShipment.needs_action ? <div className="alert-row"><span className="muted">Cần xử lý</span><strong>{String(orderShipment.needs_action)}</strong></div> : null}</> : <p className="muted">Đơn chưa có vận đơn ViettelPost.</p>}{!orderShipment?.tracking && <ExistingShipmentLink record={recordDetail ?? selected} busy={busy} open={linkingShipment} onOpenChange={setLinkingShipment} onError={setNotice} onSubmit={linkExistingShipment} />}<a className="quiet-button" style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none" }} href={`/shipments?search=${encodeURIComponent(String(recordDetail?.number ?? selected.number ?? ""))}&record=${encodeURIComponent(String(selected.id ?? ""))}`} target="_blank" rel="noreferrer">Xem chi tiết vận chuyển <ArrowRight size={15} aria-hidden="true" /></a></section>}
         {module === "customers" && Array.isArray(recordDetail?.recent_orders) && <section className="detail-section"><h3>Lịch sử 20 đơn gần nhất</h3>{(recordDetail.recent_orders as RecordRow[]).map((order) => <div key={String(order.id)} className="alert-row"><span><strong>{String(order.number || `#${order.id}`)}</strong><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>{formatCell("date", order.date)} · {String(order.status || "")}</small></span><strong>{formatMoney(order.total, order.currency || "VND")}</strong></div>)}{recordDetail.recent_orders.length === 0 && <p className="muted">Khách hàng chưa có đơn mua hàng.</p>}</section>}
 		{module === "orders" && Array.isArray(recordDetail?.items) && <section style={{ marginTop: 18 }}><h3 style={{ fontSize: 14 }}>Sản phẩm trong đơn</h3>{(recordDetail.items as RecordRow[]).map((item, index) => <div key={`${String(item.product_id)}-${index}`} className="alert-row"><span><strong>{String(item.name || "Sản phẩm")}</strong><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>SKU {String(item.sku || "—")} · {String(item.quantity || 0)} sản phẩm</small></span><strong>{Number(item.total ?? 0).toLocaleString("vi-VN")} {String(recordDetail.currency || "VND")}</strong></div>)}</section>}
 		{module === "wholesale-orders" && Array.isArray(recordDetail?.items) && <section style={{ marginTop: 18 }}><h3 style={{ fontSize: 14 }}>Sản phẩm trong đơn bán sỉ</h3>{(recordDetail.items as RecordRow[]).map((item, index) => <div key={`${String(item.product_id)}-${index}`} className="alert-row"><span><strong>{String(item.name || "Sản phẩm")}</strong><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>SKU {String(item.sku || "—")} · {String(item.quantity || 0)} sản phẩm · {String(item.unit_price || "Chưa chốt giá")}</small></span><strong>{item.line_total == null || item.line_total === "" ? "—" : Number(item.line_total).toLocaleString("vi-VN")}</strong></div>)}<p className="muted">Tổng đơn bán sỉ: {recordDetail.total == null ? "Chưa chốt giá" : Number(recordDetail.total).toLocaleString("vi-VN")}</p></section>}
@@ -294,7 +320,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
 		{module === "leads" && <div className="detail-actions record-edit-actions" style={{ display: "flex", gap: 8, marginTop: 22 }}><button className="quiet-button" disabled={busy || typeof recordDetail?.revision !== "string" || typeof recordDetail?._source !== "string"} onClick={() => void deleteLead()}>Xóa yêu cầu đã rà soát</button><small className="muted">Xóa vĩnh viễn bản ghi PII trong nguồn WordPress hiện có.</small></div>}
         {module === "shipments" && String(recordDetail?.customer_note || "").trim() ? <section className="detail-section"><h3>Ghi chú giao hàng</h3><p style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{String(recordDetail?.customer_note || "")}</p></section> : null}
         {module === "shipments" && Boolean(recordDetail?.cost_breakdown) && typeof recordDetail?.cost_breakdown === "object" && <ShipmentCostBreakdown key={`cost-${String(selected.id)}`} breakdown={recordDetail?.cost_breakdown as RecordRow} currency={String(recordDetail?.currency || "VND")} />}
-        {module === "shipments" && <div style={{ display: "flex", gap: 8, marginTop: 22, flexWrap: "wrap" }}><button className="action-button" disabled={busy || Boolean(recordDetail?.tracking)} onClick={() => void shipmentAction("book")}>Tạo vận đơn</button>{Boolean(recordDetail?.tracking) && <><button className="quiet-button" disabled={busy} onClick={() => void shipmentAction("label")}>In nhãn</button><button className="quiet-button" disabled={busy} onClick={() => void shipmentAction("cancel")}>Hủy vận đơn</button>{recordDetail?.status_options && <><label htmlFor="shipment-status" className="sr-only">Trạng thái vận đơn thủ công</label><select id="shipment-status" className="search-input" value={manualShipmentStatus} onChange={(event) => setManualShipmentStatus(event.target.value)}>{Object.entries(recordDetail.status_options as Record<string, string>).map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}</select><button className="quiet-button" disabled={busy || !manualShipmentStatus} onClick={() => void shipmentAction("status", manualShipmentStatus)}>Cập nhật trạng thái</button></>}</>}<p className="muted" style={{ flexBasis: "100%" }}>Rà soát địa chỉ, tồn kho và trạng thái thanh toán trước khi xác nhận.</p></div>}
+        {module === "shipments" && <div style={{ display: "flex", gap: 8, marginTop: 22, flexWrap: "wrap" }}><button className="action-button" disabled={busy || Boolean(recordDetail?.tracking)} onClick={() => void shipmentAction("book")}>Tạo vận đơn</button>{!recordDetail?.tracking && <ExistingShipmentLink record={recordDetail ?? selected} busy={busy} open={linkingShipment} onOpenChange={setLinkingShipment} onError={setNotice} onSubmit={linkExistingShipment} />}{Boolean(recordDetail?.tracking) && <><button className="quiet-button" disabled={busy} onClick={() => void shipmentAction("label")}>In nhãn</button><button className="quiet-button" disabled={busy} onClick={() => void shipmentAction("cancel")}>Hủy vận đơn</button>{recordDetail?.status_options && <><label htmlFor="shipment-status" className="sr-only">Trạng thái vận đơn thủ công</label><select id="shipment-status" className="search-input" value={manualShipmentStatus} onChange={(event) => setManualShipmentStatus(event.target.value)}>{Object.entries(recordDetail.status_options as Record<string, string>).map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}</select><button className="quiet-button" disabled={busy || !manualShipmentStatus} onClick={() => void shipmentAction("status", manualShipmentStatus)}>Cập nhật trạng thái</button></>}</>}<p className="muted" style={{ flexBasis: "100%" }}>Rà soát địa chỉ, tồn kho và trạng thái thanh toán trước khi xác nhận.</p></div>}
         {module === "shipments" && reconciliation && (() => {
           if (reconciliation.status === "pending") return <p className="error-box" role="status">Yêu cầu ViettelPost đang được xử lý. Hãy tải lại sau ít phút trước khi thực hiện thao tác khác.</p>;
           if (reconciliation.status === "multiple") return <p className="error-box" role="alert">Có nhiều thao tác vận đơn chưa đối soát. Hãy xử lý đơn này trong wp-admin trước khi tiếp tục.</p>;
@@ -644,3 +670,4 @@ function CopyValueButton({ value }: { value: string }) {
   }
   return <button type="button" className="copy-value-button" onClick={() => void copy()} aria-label={`Sao chép ${value}`} title="Sao chép" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 2, border: "none", borderRadius: 4, background: "transparent", color: copied ? "var(--accent, #3b8c4a)" : "var(--muted, #777)", cursor: "pointer", lineHeight: 0 }}>{copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}</button>;
 }
+
