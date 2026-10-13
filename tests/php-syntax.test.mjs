@@ -75,6 +75,39 @@ test("dashboard direct orders use HPOS-safe address setters and verify persisten
   assert.doesNotMatch(adapter, /set_address\( \$address, 'billing' \);\s*\$order->set_address/);
 });
 
+test("direct COD order creation stays unpaid and never calls unsupported set_paid", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  assert.doesNotMatch(adapter, /\$order->set_paid\(\s*false\s*\)/);
+  assert.match(adapter, /'on-hold'/);
+});
+
+test("direct order apply replays a matching receipt before consuming its preview token", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  const apply = adapter.slice(adapter.indexOf("public static function order_apply"), adapter.indexOf("private static function normalize_order_draft"));
+  assert.ok(apply.indexOf("find_direct_order_receipt") >= 0, "apply must inspect an existing idempotency receipt");
+  assert.ok(apply.indexOf("find_direct_order_receipt") < apply.indexOf("get_transient"), "receipt replay must work after the preview token was consumed");
+  assert.match(apply, /idempotency_conflict/);
+  assert.match(adapter, /claim_direct_order_preview/);
+});
+
+test("dashboard BFF preserves a safe WordPress error code and status", () => {
+  const bff = fs.readFileSync(new URL("../../admin-dashboard/src/app/api/dashboard/[...path]/route.ts", import.meta.url), "utf8");
+  assert.match(bff, /\{ error: message, \.\.\.\(code \? \{ code \} : \{\}\) \}/);
+});
+
+test("audit endpoint filters records, paginates, and returns historical filter choices", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  const audit = adapter.slice(adapter.indexOf("public static function audit( $request )"), adapter.indexOf("public static function finance_export"));
+  for (const parameter of ["from", "to", "user_id", "record_id", "include_filters"]) assert.match(audit, new RegExp(`get_param\\( '${parameter}' \\)`));
+  assert.match(audit, /array\( 'resource', 'action', 'outcome' \)/);
+  assert.match(audit, /'total_pages'\s*=>/);
+  assert.match(adapter, /user_name/);
+  assert.match(audit, /ORDER BY id DESC/);
+  assert.match(audit, /Asia\/Ho_Chi_Minh/);
+  assert.match(audit, /prepare\(/);
+  assert.match(audit, /audit_filter_options/);
+});
+
 test("dashboard direct orders persist the selected ward name into address_2", { skip: !pluginAvailable }, () => {
   const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
   assert.match(adapter, /\$ward_name = isset\( \$customer\['ward_name'\] \)/);
@@ -88,6 +121,17 @@ test("order detail returns the structured province/ward so the edit form can pre
   assert.match(adapter, /'province_id' => \(int\) \$order->get_meta\( '_epic_vtp_province_id' \)/);
   assert.match(adapter, /'ward_id' => \(int\) \$order->get_meta\( '_epic_ward_id' \)/);
   assert.match(adapter, /'ward_name' => \(string\) \$order->get_meta\( '_epic_ward_name' \)/);
+});
+
+test("dashboard shipment label action validates the print size and exposes label options", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  const label = adapter.slice(adapter.indexOf("if ( 'label' === $action )"), adapter.indexOf("if ( 'status' === $action )"));
+  assert.match(label, /in_array\( \$label_size, array\( '1', '2', '100' \), true \)/);
+  assert.match(label, /invalid_label_size/);
+  assert.match(label, /Epic_VTP_Client::print_url\( \$token, \$label_size, \$show_postage \)/);
+  assert.match(adapter, /'label_options' => self::shipment_label_options\(\)/);
+  assert.match(adapter, /private static function shipment_label_options\(\)/);
+  assert.match(adapter, /'default_show_postage' =>/);
 });
 
 test("WordPress adapter uses the existing product review store", () => {

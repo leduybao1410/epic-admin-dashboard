@@ -70,6 +70,18 @@
             "type": "string",
             "description": "Manual ViettelPost status for action=status."
           },
+          "label_size": {
+            "enum": [
+              "1",
+              "2",
+              "100"
+            ],
+            "description": "ViettelPost label size for action=label: 1=A5, 2=A6, 100=A7. Defaults to the saved plugin setting."
+          },
+          "show_postage": {
+            "type": "boolean",
+            "description": "For action=label, print the shipping fee on the label. Defaults to the saved plugin setting."
+          },
           "outcome": {
             "enum": [
               "booked",
