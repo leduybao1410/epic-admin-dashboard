@@ -31,7 +31,7 @@ test("development accepts loopback origins while production keeps the configured
   assert.equal(dashboardOrigin(local, undefined, true), null);
 });
 test("production ignores a platform-rewritten request URL and uses the configured origin", () => {
-  const proxy = (host) => new Request("https://epic-admin-dashboard-abc.vercel.app/api/dashboard/orders", { headers: { "x-forwarded-host": host } });
+  const proxy = (host) => new Request("https://10.0.0.12:3000/api/dashboard/orders", { headers: { "x-forwarded-host": host } });
   assert.equal(dashboardOrigin(proxy("ops.epicroastery.coffee"), origin, false), origin);
   assert.equal(isAllowedBrowserRequest(proxy("ops.epicroastery.coffee"), origin, false), true);
   assert.equal(dashboardOrigin(proxy("localhost:3000"), origin, false), origin);
@@ -46,11 +46,14 @@ test("development browser requests require the loopback origin, not the configur
   const post = new Request("http://localhost:3000/api/dashboard/orders", { method: "POST", headers: { Origin: "http://localhost:3000" } });
   assert.equal(isAllowedBrowserRequest(post, origin, true), true);
 });
-test("auth source trusts only Vercel's ingress and stores a keyed fingerprint", () => {
+test("auth source trusts only the configured proxy address header", () => {
+  const digest = (source) => createHmac("sha256", "secret").update(source).digest("hex");
   const request = new Request(origin, { headers: { "x-forwarded-for": "203.0.113.10", "x-real-ip": "198.51.100.1" } });
-  assert.equal(authSourceFingerprint(request, "secret", false), createHmac("sha256", "secret").update("unknown").digest("hex"));
-  assert.equal(authSourceFingerprint(request, "secret", true), createHmac("sha256", "secret").update("203.0.113.10").digest("hex"));
-  assert.equal(authSourceFingerprint(new Request(origin, { headers: { "x-forwarded-for": "spoofed" } }), "secret", true), authSourceFingerprint(request, "secret", false));
+  assert.equal(authSourceFingerprint(request, "secret"), digest("unknown"));
+  assert.equal(authSourceFingerprint(request, "secret", "x-real-ip"), digest("198.51.100.1"));
+  assert.equal(authSourceFingerprint(request, "secret", "X-Real-IP"), digest("198.51.100.1"));
+  assert.equal(authSourceFingerprint(new Request(origin, { headers: { "x-real-ip": "spoofed" } }), "secret", "x-real-ip"), digest("unknown"));
+  assert.equal(authSourceFingerprint(new Request(origin, { headers: { "x-real-ip": "198.51.100.1, 10.0.0.1" } }), "secret", "x-real-ip"), digest("198.51.100.1"));
 });
 test("production CSP allows only nonce scripts and same-origin connections", () => {
   const policy = contentSecurityPolicy("test-nonce", false, "https://admin.epicroastery.coffee");

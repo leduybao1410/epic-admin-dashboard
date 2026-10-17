@@ -40,9 +40,13 @@ export function isAllowedBrowserRequest(request, configured, development = false
   }
 }
 
-export function authSourceFingerprint(request, secret, trustVercel = false) {
-  // Vercel overwrites x-forwarded-for at its ingress. Other hosts must not trust it.
-  const forwarded = trustVercel ? request.headers.get("x-forwarded-for")?.split(",")[0].trim() : "";
+export function authSourceFingerprint(request, secret, trustedProxyHeader = "") {
+  // Only the header named by EPIC_TRUST_PROXY_IP_HEADER is trusted, and the reverse
+  // proxy must overwrite it (nginx: `proxy_set_header X-Real-IP $remote_addr;`).
+  // Anything else shares the unknown bucket so a spoofed header cannot split the
+  // WordPress rate limit.
+  const header = typeof trustedProxyHeader === "string" ? trustedProxyHeader.trim().toLowerCase() : "";
+  const forwarded = header ? request.headers.get(header)?.split(",")[0].trim() : "";
   const source = forwarded && isIP(forwarded) ? forwarded : "unknown";
   return createHmac("sha256", secret).update(source).digest("hex");
 }

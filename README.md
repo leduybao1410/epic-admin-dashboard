@@ -25,6 +25,18 @@ Set `EPIC_ADMIN_DASHBOARD_CALLBACK` in WordPress to the exact deployed dashboard
 
 The dashboard uses the regular WordPress login and MFA. Never place WordPress credentials or the shared client secret in browser code. Use HTTPS for both hosts.
 
+## Production self-hosting
+
+Production is a self-hosted Next.js process behind an HTTPS reverse proxy; there is no Vercel project or repo-level hosting config. Provide the variables from `.env.example` in the server environment (not committed), then `npm run build` and `next start` (or the standalone output). The proxy must terminate TLS, redirect HTTP to HTTPS, and overwrite the request headers Next uses:
+
+```nginx
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Real-IP $remote_addr;   # must match EPIC_TRUST_PROXY_IP_HEADER
+```
+
+Next rebuilds `request.url` from its bind address (for example `https://0.0.0.0:3000`), so the app never derives redirects from it: `ADMIN_DASHBOARD_URL` is the authoritative origin and `EPIC_TRUST_PROXY_IP_HEADER` is the only client-address header trusted for sign-in rate limiting. Do not forward a client-supplied `X-Real-IP`.
+
 ## Implemented workflows
 
 The dashboard includes WordPress administrator sign-in and revocation, responsive Vietnamese pages, paginated records, operational metrics, order notes/status changes, shipment booking/cancellation/labels/reconciliation, reviewed product and variation edits through EPIC Product MCP, customer/order context, article edits, review moderation, lead record removal, wholesale access/pricing settings and order status changes, newsletter drafts/confirmed sends, coupon editing/redemption reporting, finance ledger views/exports, health checks, and audit records.

@@ -6,3 +6,6 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+
+# Local environment secrets
+.env
