@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   try {
     const result = await wordpressRequest<{ login_url: string }>("auth/authorize", {
       method: "POST",
-      headers: { "X-Epic-Admin-Source": authSourceFingerprint(request, process.env.EPIC_ADMIN_CLIENT_SECRET ?? "", process.env.VERCEL === "1") },
+      headers: { "X-Epic-Admin-Source": authSourceFingerprint(request, process.env.EPIC_ADMIN_CLIENT_SECRET ?? "", process.env.EPIC_TRUST_PROXY_IP_HEADER ?? "") },
       body: { state, code_challenge: challenge, callback_url: callbackUrl },
     });
     const loginUrl = new URL(result.login_url);
@@ -36,7 +36,8 @@ export async function GET(request: Request) {
     response.cookies.set(LOGIN_ATTEMPT_COOKIE, "1", loginAttemptCookieOptions() as Parameters<typeof response.cookies.set>[2]);
     return response;
   } catch (error) {
-    if (development) console.error("EPIC admin sign-in start failed", error);
+    // Server-side only: surfaces the WordPress rejection reason in Vercel function logs.
+    console.error("EPIC admin sign-in start failed", error);
     if (typeof error === "object" && error && "status" in error && error.status === 429) {
       return NextResponse.json({ error: "Too many sign-in attempts. Try again shortly." }, { status: 429, headers: { "Retry-After": "60" } });
     }
