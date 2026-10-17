@@ -22,14 +22,20 @@ test("mutations need an exact origin even when fetch metadata claims same-origin
 test("development accepts loopback origins while production keeps the configured origin", () => {
   const local = new Request("http://localhost:3000/api/auth/start");
   assert.equal(dashboardOrigin(local, origin, true), "http://localhost:3000");
-  assert.equal(dashboardOrigin(local, origin, false), null);
+  assert.equal(dashboardOrigin(local, origin, false), origin);
   assert.equal(dashboardOrigin(new Request("http://127.0.0.1:3000/"), origin, true), "http://127.0.0.1:3000");
   assert.equal(dashboardOrigin(new Request("http://[::1]:3000/"), origin, true), "http://[::1]:3000");
-  for (const rejected of ["http://192.168.1.20:3000/", "https://preview.example/", "https://ops.epicroastery.coffee.evil.example/"]) {
-    assert.equal(dashboardOrigin(new Request(rejected), origin, true), null);
+  for (const other of ["http://192.168.1.20:3000/", "https://preview.example/", "https://ops.epicroastery.coffee.evil.example/"]) {
+    assert.equal(dashboardOrigin(new Request(other), origin, true), origin);
   }
-  assert.equal(dashboardOrigin(new Request(origin + "/"), origin, true), origin);
   assert.equal(dashboardOrigin(local, undefined, true), null);
+});
+test("production ignores a platform-rewritten request URL and uses the configured origin", () => {
+  const proxy = (host) => new Request("https://epic-admin-dashboard-abc.vercel.app/api/dashboard/orders", { headers: { "x-forwarded-host": host } });
+  assert.equal(dashboardOrigin(proxy("ops.epicroastery.coffee"), origin, false), origin);
+  assert.equal(isAllowedBrowserRequest(proxy("ops.epicroastery.coffee"), origin, false), true);
+  assert.equal(dashboardOrigin(proxy("localhost:3000"), origin, false), origin);
+  assert.equal(dashboardOrigin(new Request("http://localhost:3000/", { headers: { Host: "localhost:3000" } }), origin, true), "http://localhost:3000");
 });
 test("development browser requests require the loopback origin, not the configured one", () => {
   const request = new Request("http://localhost:3000/api/dashboard/orders", { headers: { Origin: "http://localhost:3000" } });

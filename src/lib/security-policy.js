@@ -3,17 +3,24 @@ import { isIP } from "node:net";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-// Resolves the dashboard origin a request is actually served from. Production only
-// accepts the configured origin; local development also accepts loopback origins so
-// `npm run dev` works without pointing ADMIN_DASHBOARD_URL at localhost.
+// Host the request was addressed to. Reverse proxies (Vercel included) may rebuild
+// `request.url` from an internal address, so prefer the forwarded/host headers.
+function requestHost(request) {
+  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0].trim();
+  return forwarded || request.headers.get("host") || new URL(request.url).host;
+}
+
+// Resolves the dashboard origin a request is actually served from. Production always
+// uses the configured origin (independent of how the platform rewrote request.url);
+// local development also accepts loopback origins so `npm run dev` works without
+// pointing ADMIN_DASHBOARD_URL at localhost.
 export function dashboardOrigin(request, configured, development = false) {
   try {
     if (!configured) return null;
     const expected = new URL(configured).origin;
-    const actual = new URL(request.url).origin;
-    if (actual === expected) return actual;
-    if (!development) return null;
-    return LOOPBACK_HOSTS.has(new URL(actual).hostname) ? actual : null;
+    if (!development) return expected;
+    const candidate = new URL(`${new URL(request.url).protocol}//${requestHost(request)}`).origin;
+    return LOOPBACK_HOSTS.has(new URL(candidate).hostname) ? candidate : expected;
   } catch {
     return null;
   }
