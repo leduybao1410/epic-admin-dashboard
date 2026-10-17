@@ -1,10 +1,28 @@
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 
-export function isAllowedBrowserRequest(request, configured) {
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+// Resolves the dashboard origin a request is actually served from. Production only
+// accepts the configured origin; local development also accepts loopback origins so
+// `npm run dev` works without pointing ADMIN_DASHBOARD_URL at localhost.
+export function dashboardOrigin(request, configured, development = false) {
   try {
-    if (!configured) return false;
+    if (!configured) return null;
     const expected = new URL(configured).origin;
+    const actual = new URL(request.url).origin;
+    if (actual === expected) return actual;
+    if (!development) return null;
+    return LOOPBACK_HOSTS.has(new URL(actual).hostname) ? actual : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isAllowedBrowserRequest(request, configured, development = false) {
+  try {
+    const expected = dashboardOrigin(request, configured, development);
+    if (!expected) return false;
     const origin = request.headers.get("origin");
     const site = request.headers.get("sec-fetch-site");
     if (origin !== null && origin !== expected) return false;
@@ -22,7 +40,8 @@ export function authSourceFingerprint(request, secret, trustVercel = false) {
   return createHmac("sha256", secret).update(source).digest("hex");
 }
 
-export function contentSecurityPolicy(nonce, development = false) {
+export function contentSecurityPolicy(nonce, development = false, wordpressOrigin = "") {
+  const formAction = ["'self'", ...(wordpressOrigin ? [wordpressOrigin] : [])].join(" ");
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
@@ -32,7 +51,7 @@ export function contentSecurityPolicy(nonce, development = false) {
     "font-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self' https://admin.epicroastery.coffee",
+    `form-action ${formAction}`,
     "frame-ancestors 'none'",
     ...(development ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");

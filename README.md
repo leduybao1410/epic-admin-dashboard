@@ -4,12 +4,22 @@ Private Vietnamese operations dashboard for EPIC Coffee Roaster. The app is a se
 
 ## Local configuration
 
-Copy `.env.example` to `.env.local` and set:
+Copy `.env.example` to `.env` and set:
 
 - `ADMIN_DASHBOARD_URL`: exact HTTPS dashboard origin.
 - `WORDPRESS_URL`: WordPress admin origin.
 - `EPIC_ADMIN_CLIENT_SECRET`: strong random value shared with `EPIC_ADMIN_CLIENT_SECRET` in `wp-config.php`.
 - `ADMIN_AUTH_ENCRYPTION_KEY`: 32 random bytes encoded as Base64; used to seal the short-lived PKCE verifier cookie.
+
+### Local development
+
+`scripts/dev-sandbox.sh` prepares local development against the isolated Docker WordPress sandbox in `../security-sandbox` (WordPress + WooCommerce + the current `epic-admin-dashboard` adapter) and writes the gitignored `.env.local` that overrides `ADMIN_DASHBOARD_URL=http://localhost:3000` and `WORDPRESS_URL=http://localhost:8080`. Then run `npm run dev` in this directory and sign in through **Tiếp tục với WordPress** (`admin` / `dev-only-Epic-2026!`, overridable with `EPIC_SANDBOX_ADMIN_PASSWORD`).
+
+The sandbox plugin copy is patched in the container only, because the repository adapter requires an exact HTTPS callback and would otherwise reject `http://localhost:3000/api/auth/callback`. The repository and the deployed plugin keep the strict HTTPS check.
+
+In development, loopback origins (`http://localhost:3000`, `http://127.0.0.1:3000`, `http://[::1]:3000`) are accepted next to `ADMIN_DASHBOARD_URL`, `/api/auth/start` uses the request origin for its redirect and WordPress callback, and the `form-action` CSP directive allows the configured `WORDPRESS_URL` origin. Production behavior is unchanged: only the configured origin is accepted.
+
+The same `.env` also feeds the `epic-wordpress` MCP server. `~/.config/opencode/mcp/epic-wordpress-mcp.sh` sources this file, reads `EPIC_WP_MCP_URL`, `EPIC_WP_MCP_USERNAME`, and `EPIC_WP_MCP_PASSWORD` (a WordPress Application Password), and maps them to `WP_API_*` for `@automattic/mcp-wordpress-remote`. This is a separate credential from `EPIC_ADMIN_CLIENT_SECRET`: the MCP server talks to the WordPress MCP Adapter, while the client secret only bootstraps dashboard sign-in.
 
 Set `EPIC_ADMIN_DASHBOARD_CALLBACK` in WordPress to the exact deployed dashboard `/api/auth/callback` URL. The adapter accepts an administrator-only setting under Settings → EPIC Admin Dashboard or the `EPIC_ADMIN_DASHBOARD_CALLBACK` constant. Activate `epic-admin-dashboard/epic-admin-dashboard.php` and grant access only to WordPress administrators. The plugin creates its session, one-use login grant, audit, and idempotency receipt tables on activation.
 

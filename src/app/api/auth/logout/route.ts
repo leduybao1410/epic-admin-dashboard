@@ -6,7 +6,7 @@ import { isAllowedBrowserRequest, revokeSession } from "@/lib/security-policy";
 
 export async function POST(request: NextRequest) {
   const expected = process.env.ADMIN_DASHBOARD_URL;
-  if (!isAllowedBrowserRequest(request, expected)) {
+  if (!isAllowedBrowserRequest(request, expected, process.env.NODE_ENV === "development")) {
     return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
   }
   const jar = await cookies();

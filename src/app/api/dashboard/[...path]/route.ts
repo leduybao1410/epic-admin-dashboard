@@ -22,7 +22,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
 async function forward(request: NextRequest, params: Promise<{ path: string[] }>, method: string) {
   const expected = process.env.ADMIN_DASHBOARD_URL;
-  if (!isAllowedBrowserRequest(request, expected)) {
+  if (!isAllowedBrowserRequest(request, expected, process.env.NODE_ENV === "development")) {
     return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
   }
   const { path } = await params;

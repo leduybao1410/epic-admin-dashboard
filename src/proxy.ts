@@ -4,7 +4,9 @@ import { contentSecurityPolicy } from "@/lib/security-policy";
 
 export function proxy(request: NextRequest) {
   const nonce = randomBytes(32).toString("base64");
-  const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development");
+  let wordpressOrigin = "";
+  try { wordpressOrigin = process.env.WORDPRESS_URL ? new URL(process.env.WORDPRESS_URL).origin : ""; } catch { wordpressOrigin = ""; }
+  const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", wordpressOrigin);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", policy);
