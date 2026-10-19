@@ -45,17 +45,21 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   const orderApply = path.length === 2 && resource === "orders" && id === "apply";
   const addressProvinces = path.length === 2 && resource === "address" && id === "provinces";
   const addressWards = path.length === 2 && resource === "address" && id === "wards";
+  const supportList = path.length === 2 && resource === "support" && id === "conversations";
+  const supportRoot = path.length === 2 && resource === "support" && ["summary", "health"].includes(id ?? "");
+  const supportConversation = path.length === 3 && resource === "support" && id === "conversations" && /^\d+$/.test(action ?? "");
+  const supportConversationAction = path.length === 4 && resource === "support" && id === "conversations" && /^\d+$/.test(action ?? "") && ["read", "notes"].includes(path[3]);
   const recordRoute = resources.has(resource) && (!id || /^\d+$/.test(id)) && !action;
-  if (!roots.has(resource) && !productChange && !productVariations && !productVariation && !shipmentAction && !wholesaleSettings && !financeExport && !couponRedemptions && !couponCreate && !campaignCollection && !campaignItem && !campaignSend && !orderPreview && !orderApply && !addressProvinces && !addressWards && !recordRoute) {
+  if (!roots.has(resource) && !productChange && !productVariations && !productVariation && !shipmentAction && !wholesaleSettings && !financeExport && !couponRedemptions && !couponCreate && !campaignCollection && !campaignItem && !campaignSend && !orderPreview && !orderApply && !addressProvinces && !addressWards && !supportList && !supportRoot && !supportConversation && !supportConversationAction && !recordRoute) {
     return NextResponse.json({ error: "Unknown dashboard route" }, { status: 404 });
   }
   if (roots.has(resource) && (id || method !== "GET")) return NextResponse.json({ error: "Unsupported dashboard action" }, { status: 404 });
-  const allowed = (roots.has(resource) && method === "GET") || (recordRoute && (method === "GET" || (Boolean(id) && ["PATCH", "DELETE"].includes(method)))) || (couponCreate && method === "POST") || (productChange && method === "POST") || ((productVariations || productVariation || financeExport || couponRedemptions || addressProvinces || addressWards) && method === "GET") || (shipmentAction && method === "POST") || (wholesaleSettings && ["GET", "PATCH"].includes(method)) || (campaignCollection && ["GET", "POST"].includes(method)) || (campaignItem && ["GET", "PATCH"].includes(method)) || (campaignSend && method === "POST") || ((orderPreview || orderApply) && method === "POST");
+  const allowed = (roots.has(resource) && method === "GET") || (recordRoute && (method === "GET" || (Boolean(id) && ["PATCH", "DELETE"].includes(method)))) || (couponCreate && method === "POST") || (productChange && method === "POST") || ((productVariations || productVariation || financeExport || couponRedemptions || addressProvinces || addressWards || supportList || supportRoot) && method === "GET") || (supportConversation && ["GET", "PATCH", "DELETE"].includes(method)) || (supportConversationAction && (path[3] === "read" ? method === "POST" : ["GET", "POST"].includes(method))) || (shipmentAction && method === "POST") || (wholesaleSettings && ["GET", "PATCH"].includes(method)) || (campaignCollection && ["GET", "POST"].includes(method)) || (campaignItem && ["GET", "PATCH"].includes(method)) || (campaignSend && method === "POST") || ((orderPreview || orderApply) && method === "POST");
   if (!allowed) return NextResponse.json({ error: "Unsupported dashboard action" }, { status: 405 });
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
-  const wpPath = roots.has(resource) ? resource : productChange ? `products/change/${id}` : productVariations ? `products/${id}/variations` : productVariation ? `products/${id}/variations/${path[3]}` : shipmentAction ? `shipments/${id}/action` : wholesaleSettings ? "wholesale/settings" : financeExport ? "finance/export" : couponRedemptions ? "coupons/redemptions" : couponCreate ? "coupons" : campaignCollection ? "newsletter/campaigns" : campaignItem ? `newsletter/campaigns/${action}` : campaignSend ? `newsletter/campaigns/${action}/send` : orderPreview ? "orders/preview" : orderApply ? "orders/apply" : addressProvinces ? "address/provinces" : addressWards ? "address/wards" : `records/${resource}${id ? `/${id}` : ""}`;
+  const wpPath = roots.has(resource) ? resource : supportList ? "support/conversations" : supportRoot ? `support/${id}` : supportConversation ? `support/conversations/${action}` : supportConversationAction ? `support/conversations/${action}/${path[3]}` : productChange ? `products/change/${id}` : productVariations ? `products/${id}/variations` : productVariation ? `products/${id}/variations/${path[3]}` : shipmentAction ? `shipments/${id}/action` : wholesaleSettings ? "wholesale/settings" : financeExport ? "finance/export" : couponRedemptions ? "coupons/redemptions" : couponCreate ? "coupons" : campaignCollection ? "newsletter/campaigns" : campaignItem ? `newsletter/campaigns/${action}` : campaignSend ? `newsletter/campaigns/${action}/send` : orderPreview ? "orders/preview" : orderApply ? "orders/apply" : addressProvinces ? "address/provinces" : addressWards ? "address/wards" : `records/${resource}${id ? `/${id}` : ""}`;
   const query = request.nextUrl.searchParams.toString();
   let body: unknown;
   if (method !== "GET") {
@@ -73,7 +77,9 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
       if (!exportPayload.filename || !exportPayload.data_base64 || !/^[A-Za-z0-9._-]+\.csv$/.test(exportPayload.filename)) return NextResponse.json({ error: "Invalid finance export response" }, { status: 502 });
       return new NextResponse(Buffer.from(exportPayload.data_base64, "base64"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${exportPayload.filename}"`, "Cache-Control": "no-store" } });
     }
-    return NextResponse.json(response);
+    return NextResponse.json(response, supportList || supportRoot || supportConversation || supportConversationAction
+      ? { headers: { "Cache-Control": "private, no-store, max-age=0", Pragma: "no-cache", Vary: "Cookie" } }
+      : undefined);
   } catch (error) {
     const status = typeof error === "object" && error && "status" in error ? Number(error.status) : 503;
     const message = error instanceof Error ? error.message : "WordPress request failed";
