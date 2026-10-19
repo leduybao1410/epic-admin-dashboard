@@ -28,7 +28,7 @@ export function SupportConversations() {
   const [items, setItems] = useState<Item[]>([]); const [detail, setDetail] = useState<Detail | null>(null); const [notes, setNotes] = useState<Note[]>([]);
   const [listPage, setListPage] = useState<ListPage>({ page: 1, total_pages: 1, total: 0 });
   const [loadedTurnPage, setLoadedTurnPage] = useState(1);
-  const [summary, setSummary] = useState<Summary | null>(null); const [health, setHealth] = useState<Health | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(true); const [connected, setConnected] = useState(true); const [noteText, setNoteText] = useState(""); const [busy, setBusy] = useState(false);
+  const [summary, setSummary] = useState<Summary | null>(null); const [health, setHealth] = useState<Health | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(true); const [connected, setConnected] = useState(true); const [noteText, setNoteText] = useState(""); const [busy, setBusy] = useState(false); const [exporting, setExporting] = useState(false);
   const listRef = useRef<HTMLDivElement>(null); const endRef = useRef<HTMLDivElement>(null); const requestRef = useRef<AbortController | null>(null); const detailRequestRef = useRef<AbortController | null>(null);
   const readVersionRef = useRef<Record<number, number>>({});
   const filterQuery = useMemo(() => { const next = new URLSearchParams(); for (const key of ["search", "status", "locale", "unread", "from", "to", "page"]) { const value = params.get(key); if (value) next.set(key, value); } next.set("per_page", "25"); return next.toString(); }, [params]);
@@ -91,9 +91,25 @@ export function SupportConversations() {
   const updateStatus = async () => { if (!detail) return; setBusy(true); try { await api(`conversations/${selected}`, { method: "PATCH", body: JSON.stringify({ status: detail.conversation.status === "open" ? "resolved" : "open", revision: detail.conversation.activity_version }) }); await load(); await loadDetail(); } catch (e) { setError(e instanceof Error ? e.message : "Không lưu được trạng thái."); } finally { setBusy(false); } };
   const addNote = async (event: React.FormEvent) => { event.preventDefault(); if (!noteText.trim()) return; setBusy(true); try { const key = crypto.randomUUID().replaceAll("-", ""); await api(`conversations/${selected}/notes`, { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify({ text: noteText, idempotencyKey: key }) }); setNoteText(""); await loadDetail(); } catch (e) { setError(e instanceof Error ? e.message : "Không lưu được ghi chú."); } finally { setBusy(false); } };
   const removeConversation = async () => { if (!detail || !window.confirm(`Xóa vĩnh viễn hội thoại ${`Khách #${selected}`} cùng toàn bộ tin nhắn và ghi chú?`)) return; setBusy(true); try { await api(`conversations/${selected}`, { method: "DELETE" }); choose(0); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Không xóa được hội thoại."); } finally { setBusy(false); } };
+  const downloadExport = async (format: "backup" | "training") => {
+    setExporting(true);
+    try {
+      const query = new URLSearchParams({ format });
+      for (const key of ["from", "to"]) { const value = params.get(key); if (value) query.set(key, value); }
+      const response = await fetch(`/api/dashboard/support/export?${query}`, { cache: "no-store" });
+      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.message || data.error || "Không thể tải bản xuất hội thoại."); }
+      const disposition = response.headers.get("Content-Disposition") ?? "";
+      const filename = disposition.match(/filename="(epic-support-(?:backup|training)-\d{4}-\d{2}-\d{2}\.(?:json|jsonl))"/)?.[1];
+      if (!filename) throw new Error("Tệp xuất không hợp lệ.");
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = filename; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Không thể tải bản xuất hội thoại."); }
+    finally { setExporting(false); }
+  };
 
   return <section>
-    <div className="page-heading"><div><div className="eyebrow">Chăm sóc khách hàng</div><h1>Hội thoại hỗ trợ</h1><p>Theo dõi câu hỏi, câu trả lời và các trường hợp bot chưa xử lý được. Nội dung đã được che dữ liệu nhận diện và tự xóa sau 30 ngày.</p></div><button className="quiet-button" onClick={() => { void load(true); void loadDetail(); }}>Làm mới</button></div>
+    <div className="page-heading"><div><div className="eyebrow">Chăm sóc khách hàng</div><h1>Hội thoại hỗ trợ</h1><p>Theo dõi câu hỏi, câu trả lời và các trường hợp bot chưa xử lý được. Nội dung đã được che dữ liệu nhận diện và tự xóa sau 30 ngày.</p></div><div className="support-export-actions"><button className="quiet-button" disabled={exporting} onClick={() => void downloadExport("backup")}>{exporting ? "Đang chuẩn bị…" : "Tải bản sao JSON"}</button><button className="quiet-button" disabled={exporting} onClick={() => void downloadExport("training")}>Tải dữ liệu huấn luyện JSONL</button><button className="quiet-button" onClick={() => { void load(true); void loadDetail(); }}>Làm mới</button></div></div>
+    <p className="support-export-note">Bản sao gồm hội thoại đã che thông tin, không gồm ghi chú nội bộ. JSONL chỉ gồm câu trả lời FAQ và gợi ý sản phẩm đã ghi nhận thành công; hãy rà soát trước khi huấn luyện. Tệp đã tải xuống không tự xóa theo thời hạn 30 ngày của kho lưu trữ.</p>
     {error && <div className={connected ? "error-box" : "warning-box"} role="status">{connected ? error : `Mất kết nối: ${error} Dữ liệu đang hiển thị có thể đã cũ.`}</div>}
     {summary && <div className="support-stats"><div className="card"><span>Hội thoại</span><strong>{summary.conversations}</strong></div><div className="card"><span>Lượt hỗ trợ</span><strong>{summary.turns}</strong></div><div className="card"><span>Trả lời dự phòng</span><strong>{summary.outcomes.fallback}</strong></div><div className="card"><span>Lỗi / chưa hoàn tất</span><strong>{summary.outcomes.error} / {summary.outcomes.incomplete}</strong></div><div className="card"><span>Thời gian xử lý TB</span><strong>{summary.averageDurationMs == null ? "—" : `${(summary.averageDurationMs / 1000).toFixed(1)}s`}</strong></div></div>}
     {health && (!health.ready || health.cleanupOverdue) && <div className="warning-box" role="status">{!health.ready ? "Kho lưu hội thoại chưa sẵn sàng." : "Tác vụ xóa dữ liệu quá hạn chưa chạy đúng lịch."}</div>}
