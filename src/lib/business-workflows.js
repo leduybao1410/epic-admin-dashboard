@@ -110,6 +110,19 @@ export function validateManualOrderDraft(input = {}) {
   const rawItems = Array.isArray(input.items) ? input.items : [];
   if (!rawItems.length || rawItems.length > 50) throw new Error("Add between 1 and 50 products to the order.");
   const items = rawItems.map((raw) => {
+    if (raw?.kind === "custom") {
+      const name = text(raw.name);
+      const recipe = text(raw.recipe);
+      const packageSize = Math.trunc(Number(raw.package_size_g));
+      const quantity = Math.trunc(Number(raw.quantity));
+      const unitPrice = Number(raw.unit_price);
+      if (!name || name.length > 120) throw new Error("Enter a custom product name of up to 120 characters.");
+      if (![250, 500, 1000].includes(packageSize)) throw new Error("Choose a supported custom package size.");
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000) throw new Error("Each line needs a quantity between 1 and 10,000.");
+      if (raw.unit_price === "" || raw.unit_price == null || !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1000000000) throw new Error("Enter a custom product price between 0 and 1,000,000,000.");
+      if (recipe.length > 500) throw new Error("The custom blend recipe must be under 500 characters.");
+      return { kind: "custom", name, package_size_g: packageSize, recipe, quantity, unit_price: unitPrice };
+    }
     const productId = Math.trunc(Number(raw?.product_id));
     const variationId = Math.trunc(Number(raw?.variation_id ?? 0));
     const quantity = Math.trunc(Number(raw?.quantity));
@@ -118,7 +131,7 @@ export function validateManualOrderDraft(input = {}) {
     const hasPrice = raw?.unit_price !== undefined && raw?.unit_price !== null && raw?.unit_price !== "";
     const unitPrice = hasPrice ? Number(raw.unit_price) : null;
     if (hasPrice && (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1000000000)) throw new Error("Line prices must be between 0 and 1,000,000,000.");
-    return { product_id: productId, variation_id: variationId > 0 ? variationId : 0, quantity, unit_price: unitPrice, override_reason: text(raw?.override_reason).slice(0, 500) };
+    return { kind: "catalog", product_id: productId, variation_id: variationId > 0 ? variationId : 0, quantity, unit_price: unitPrice, override_reason: text(raw?.override_reason).slice(0, 500) };
   });
   const couponCodes = (Array.isArray(input.coupon_codes) ? input.coupon_codes : []).map((code) => text(code)).filter(Boolean).slice(0, 10);
   let manualDiscount = null;

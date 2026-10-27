@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { reconciliationRequest } from "@/lib/shipment-reconciliation";
 import { labelOptions, labelPrintRequest } from "@/lib/shipment-label.js";
 import { ExistingShipmentLink } from "@/components/existing-shipment-link";
@@ -42,6 +43,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
   const [selected, setSelected] = useState<RecordRow | null>(null);
   const dataRef = useRef<PageResult | null>(null);
   const [recordDetail, setRecordDetail] = useState<RecordRow | null>(null);
+  const [recordDetailBusy, setRecordDetailBusy] = useState(false);
   const [reconciliationTracking, setReconciliationTracking] = useState("");
   const [linkingShipment, setLinkingShipment] = useState(false);
   const [manualShipmentStatus, setManualShipmentStatus] = useState("");
@@ -66,7 +68,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
       window.history.pushState(null, "", `${current.pathname}${current.search}`);
       pushedDetailRef.current = true;
     }
-    setSelected(row); setRecordDetail(row); setNotice(""); setReconciliationTracking(""); setLinkingShipment(false); setManualShipmentStatus(String(row.shipment_status_code ?? "")); setLabelShowPostage(labelOptions(row).defaultShowPostage);
+    setSelected(row); setRecordDetail(row); setRecordDetailBusy(Boolean(row.id)); setNotice(""); setReconciliationTracking(""); setLinkingShipment(false); setManualShipmentStatus(String(row.shipment_status_code ?? "")); setLabelShowPostage(labelOptions(row).defaultShowPostage);
     if (row.id) {
       const detailsUrl = new URL(`/api/dashboard/${endpoint}/${row.id}`, window.location.origin);
       if (typeof row._source === "string") detailsUrl.searchParams.set("source", row._source);
@@ -74,13 +76,21 @@ export function RecordsPage({ module, title, resource }: { module: string; title
         const response = await fetch(detailsUrl);
         const payload = await response.json();
         if (requestId !== detailRequestSeq.current) return;
-        if (response.ok) { setRecordDetail(payload); if (typeof payload.shipment_status_code === "string") setManualShipmentStatus(payload.shipment_status_code); setLabelShowPostage(labelOptions(payload).defaultShowPostage); }
+        if (response.ok) {
+          const detail = module === "orders" ? normalizeOrderDetail(payload) : payload;
+          setRecordDetail(detail);
+          if (module === "products") setSelected(detail);
+          if (typeof detail.shipment_status_code === "string") setManualShipmentStatus(detail.shipment_status_code);
+          setLabelShowPostage(labelOptions(detail).defaultShowPostage);
+        }
         else setNotice(payload.error || "Không tải được chi tiết bản ghi");
       } catch {
         if (requestId === detailRequestSeq.current) setNotice("Không thể kết nối để tải chi tiết bản ghi.");
+      } finally {
+        if (requestId === detailRequestSeq.current) setRecordDetailBusy(false);
       }
     }
-  }, [endpoint]);
+  }, [endpoint, module]);
 
   const load = useCallback(async (pageOverride = page, statusOverride = statusFilter) => {
     const requestId = ++requestSeq.current;
@@ -103,7 +113,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
         const recordId = new URL(window.location.href).searchParams.get("record");
         const row = recordId && payload.items?.find((item: RecordRow) => String(item.id ?? "") === recordId);
         if (row) void openRecord(row, false);
-        else if (module === "shipments" && recordId && /^\d+$/.test(recordId)) void openRecord({ id: Number(recordId), number: `#${recordId}` }, false);
+        else if ((module === "shipments" || module === "products") && recordId && /^\d+$/.test(recordId)) void openRecord({ id: Number(recordId), number: `#${recordId}` }, false);
       }
     } catch (e) { if (requestId === requestSeq.current) setError(e instanceof Error ? e.message : "Không tải được dữ liệu"); }
     finally { if (requestId === requestSeq.current) setBusy(false); }
@@ -127,7 +137,7 @@ export function RecordsPage({ module, title, resource }: { module: string; title
     if (dirtyRef.current && !window.confirm("Bạn có thay đổi chưa lưu. Đóng và bỏ các thay đổi này?")) return;
     dirtyRef.current = false;
     detailRequestSeq.current += 1;
-    setSelected(null); setRecordDetail(null);
+    setSelected(null); setRecordDetail(null); setRecordDetailBusy(false);
     const current = new URL(window.location.href);
     if (pushedDetailRef.current) { pushedDetailRef.current = false; window.history.back(); }
     else if (current.searchParams.has("record")) { current.searchParams.delete("record"); window.history.replaceState(null, "", `${current.pathname}${current.search}`); }
@@ -143,9 +153,14 @@ export function RecordsPage({ module, title, resource }: { module: string; title
           window.history.pushState(null, "", `${restore.pathname}${restore.search}`);
           return;
         }
-        dirtyRef.current = false; detailRequestSeq.current += 1; pushedDetailRef.current = false; setSelected(null); setRecordDetail(null); triggerRef.current?.focus();
+        dirtyRef.current = false; detailRequestSeq.current += 1; pushedDetailRef.current = false; setSelected(null); setRecordDetail(null); setRecordDetailBusy(false); triggerRef.current?.focus();
       }
-      else { const row = dataRef.current?.items?.find((item) => String(item.id ?? "") === current.searchParams.get("record")); if (row) void openRecord(row, false); }
+      else {
+        const recordId = current.searchParams.get("record");
+        const row = dataRef.current?.items?.find((item) => String(item.id ?? "") === recordId);
+        if (row) void openRecord(row, false);
+        else if (module === "products" && recordId && /^\d+$/.test(recordId)) void openRecord({ id: Number(recordId), number: `#${recordId}` }, false);
+      }
       const nextPage = Math.max(1, Number(current.searchParams.get("page") ?? "1") || 1);
       const nextStatus = current.searchParams.get("status") ?? (module === "reviews" ? "pending" : "");
       const nextSearch = current.searchParams.get("search") ?? "";
@@ -315,12 +330,26 @@ export function RecordsPage({ module, title, resource }: { module: string; title
     {selected && <Dialog.Root open={Boolean(selected)} onOpenChange={(open) => { if (!open) closeRecord(); }}>
       <Dialog.Portal><Dialog.Overlay className="detail-backdrop" /><Dialog.Content className="detail-panel" aria-describedby={undefined}>
         <div className="detail-header"><Dialog.Title asChild><h2 id="selected-record-title">{selected ? `Chi tiết ${String(selected.number || selected.title || selected.name || `#${selected.id}`)}` : "Chi tiết bản ghi"}</h2></Dialog.Title><Dialog.Close asChild><button className="icon-button" aria-label="Đóng chi tiết"><X size={18} /></button></Dialog.Close></div>
-        {module === "products" && <ProductReview key={recordDetail?.translations ? `full-${String(selected.id)}` : `summary-${String(selected.id)}`} record={recordDetail ?? selected} busy={busy} onError={setNotice} onDirtyChange={(dirty) => { dirtyRef.current = dirty; }} />}
+        {module === "products" && <ProductReview key={recordDetail?.translations ? `full-${String(selected.id)}` : `summary-${String(selected.id)}`} record={recordDetail ?? selected} busy={busy || recordDetailBusy} onError={setNotice} onDirtyChange={(dirty) => { dirtyRef.current = dirty; }} />}
         {recordDetail && <section className="detail-section"><h3>Thông tin bản ghi</h3>{Object.entries(recordDetail).filter(([key]) => !hidden.has(key) || module === "reviews" && key === "content").map(([key, value]) => <div key={key} className="alert-row"><span className="muted">{labels[key] || key.replaceAll("_", " ")}</span><strong style={{ maxWidth: key === "content" ? "75%" : "65%", textAlign: "right", wordBreak: "break-word", whiteSpace: key === "content" ? "pre-wrap" : undefined, fontWeight: key === "content" ? 400 : 600 }}>{formatDetailValue(key, value, recordDetail)}</strong></div>)}</section>}
         {module === "products" && <section className="detail-section"><h3>Vận chuyển</h3><a className="quiet-button" style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none" }} href="/shipments" target="_blank" rel="noreferrer">Mở trang vận chuyển <ArrowRight size={15} aria-hidden="true" /></a></section>}
         {module === "orders" && <section className="detail-section"><h3>Vận chuyển</h3>{String(recordDetail?.customer_note || "").trim() ? <div className="alert-row"><span className="muted">Ghi chú giao hàng</span><strong style={{ maxWidth: "65%", textAlign: "right", wordBreak: "break-word", whiteSpace: "pre-wrap", fontWeight: 400 }}>{String(recordDetail?.customer_note || "")}</strong></div> : null}{orderShipment ? <><div className="alert-row"><span className="muted">Trạng thái vận chuyển</span><strong><ShipmentStatusBadge code={String(orderShipment.status_code ?? "")} /></strong></div>{orderShipment.tracking ? <div className="alert-row"><span className="muted">Mã vận đơn</span><strong>{formatDetailValue("tracking", orderShipment.tracking, {})} {formatDetailValue("tracking_url", orderShipment.tracking_url, {})}</strong></div> : null}{orderShipment.expected_delivery ? <div className="alert-row"><span className="muted">Dự kiến giao</span><strong>{formatCell("date", orderShipment.expected_delivery)}</strong></div> : null}{orderShipment.last_synced ? <div className="alert-row"><span className="muted">Đồng bộ lần cuối</span><strong>{formatCell("date", orderShipment.last_synced)}</strong></div> : null}{orderShipment.needs_action ? <div className="alert-row"><span className="muted">Cần xử lý</span><strong>{String(orderShipment.needs_action)}</strong></div> : null}</> : <p className="muted">Đơn chưa có vận đơn ViettelPost.</p>}{!orderShipment?.tracking && <ExistingShipmentLink record={recordDetail ?? selected} busy={busy} open={linkingShipment} onOpenChange={setLinkingShipment} onError={setNotice} onSubmit={linkExistingShipment} />}<a className="quiet-button" style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none" }} href={`/shipments?search=${encodeURIComponent(String(recordDetail?.number ?? selected.number ?? ""))}&record=${encodeURIComponent(String(selected.id ?? ""))}`} target="_blank" rel="noreferrer">Xem chi tiết vận chuyển <ArrowRight size={15} aria-hidden="true" /></a></section>}
         {module === "customers" && Array.isArray(recordDetail?.recent_orders) && <section className="detail-section"><h3>Lịch sử 20 đơn gần nhất</h3>{(recordDetail.recent_orders as RecordRow[]).map((order) => <div key={String(order.id)} className="alert-row"><span><strong>{String(order.number || `#${order.id}`)}</strong><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>{formatCell("date", order.date)} · {String(order.status || "")}</small></span><strong>{formatMoney(order.total, order.currency || "VND")}</strong></div>)}{recordDetail.recent_orders.length === 0 && <p className="muted">Khách hàng chưa có đơn mua hàng.</p>}</section>}
-		{module === "orders" && Array.isArray(recordDetail?.items) && <section style={{ marginTop: 18 }}><h3 style={{ fontSize: 14 }}>Sản phẩm trong đơn</h3>{(recordDetail.items as RecordRow[]).map((item, index) => <div key={`${String(item.product_id)}-${index}`} className="alert-row"><span><strong>{String(item.name || "Sản phẩm")}</strong><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>SKU {String(item.sku || "—")} · {String(item.quantity || 0)} sản phẩm</small></span><strong>{Number(item.total ?? 0).toLocaleString("vi-VN")} {String(recordDetail.currency || "VND")}</strong></div>)}</section>}
+		{module === "orders" && recordDetail && <section className="detail-section">
+          <h3>Sản phẩm trong đơn</h3>
+          {recordDetailBusy ? <p className="muted" role="status">Đang tải sản phẩm…</p> : Array.isArray(recordDetail.items) && recordDetail.items.length > 0 ? (recordDetail.items as RecordRow[]).map((item, index) => {
+            const productId = Number(item.product_id);
+            const productHref = Number.isInteger(productId) && productId > 0 ? `/products?record=${productId}` : "";
+            return <div key={`${String(item.item_id ?? item.product_id)}-${index}`} className="alert-row" style={{ alignItems: "flex-start", gap: 12 }}>
+              <span style={{ minWidth: 0 }}>
+                {productHref ? <Link href={productHref} target="_blank" rel="noreferrer" prefetch={false} aria-label={`${String(item.name || "Sản phẩm")}, mở chi tiết trong thẻ mới`} style={{ fontWeight: 600 }}>{String(item.name || "Sản phẩm")} <span aria-hidden="true">↗</span></Link> : <strong>{String(item.name || "Sản phẩm")}</strong>}
+                {item.kind === "custom" ? <small style={{ display: "block", color: "var(--muted)", marginTop: 4 }}>{Number(item.package_size_g) === 1000 ? "1 kg" : `${String(item.package_size_g || 0)} g`} mỗi gói · {String(item.quantity ?? 0)} gói{String(item.recipe || "").trim() ? ` · Tỷ lệ pha: ${String(item.recipe)}` : ""}</small> : <small style={{ display: "block", color: "var(--muted)", marginTop: 4 }}>SKU {String(item.sku || "—")}{Number(item.variation_id) > 0 ? ` · Biến thể #${String(item.variation_id)}` : ""} · SL {String(item.quantity ?? 0)}</small>}
+                <small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>Đơn giá sau giảm, chưa gồm thuế: {formatMoney(item.unit_price, recordDetail.currency)}</small>
+              </span>
+              <strong style={{ textAlign: "right", whiteSpace: "nowrap" }}>{formatMoney(item.total, recordDetail.currency)}</strong>
+            </div>;
+          }) : Array.isArray(recordDetail.items) ? <p className="muted">Đơn hàng chưa có sản phẩm.</p> : <p className="muted">Không có dữ liệu sản phẩm cho đơn hàng này.</p>}
+        </section>}
 		{module === "wholesale-orders" && Array.isArray(recordDetail?.items) && <section style={{ marginTop: 18 }}><h3 style={{ fontSize: 14 }}>Sản phẩm trong đơn bán sỉ</h3>{(recordDetail.items as RecordRow[]).map((item, index) => <div key={`${String(item.product_id)}-${index}`} className="alert-row"><span><strong>{String(item.name || "Sản phẩm")}</strong><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>SKU {String(item.sku || "—")} · {String(item.quantity || 0)} sản phẩm · {String(item.unit_price || "Chưa chốt giá")}</small></span><strong>{item.line_total == null || item.line_total === "" ? "—" : Number(item.line_total).toLocaleString("vi-VN")}</strong></div>)}<p className="muted">Tổng đơn bán sỉ: {recordDetail.total == null ? "Chưa chốt giá" : Number(recordDetail.total).toLocaleString("vi-VN")}</p></section>}
         {module === "orders" && Array.isArray(recordDetail?.notes) && <section style={{ marginTop: 18 }}><h3 style={{ fontSize: 14 }}>Ghi chú đơn hàng</h3>{(recordDetail.notes as RecordRow[]).map((note, index) => <div key={String(note.id ?? index)} className="alert-row" style={{ display: "block" }}><small className="muted">{formatCell("date", note.date_created)}{note.customer_note ? " · Gửi cho khách" : " · Nội bộ"}</small><p style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{String(note.content || "")}</p></div>)}{recordDetail.notes.length === 0 && <p className="muted">Chưa có ghi chú.</p>}</section>}
 		{module === "orders" && <div className="detail-actions record-edit-actions" onChange={() => { dirtyRef.current = true; }} key={String(recordDetail?.revision ?? selected.id)}><label htmlFor="order-status">Trạng thái đơn hàng</label><select id="order-status" className="search-input" defaultValue={String(recordDetail?.status || "")}><option value="pending">Chờ thanh toán</option><option value="processing">Đang xử lý</option><option value="on-hold">Tạm giữ</option><option value="completed">Hoàn tất</option><option value="cancelled">Đã hủy</option></select><label htmlFor="order-note">Ghi chú đơn hàng</label><textarea id="order-note" className="search-input" style={{ height: 90, padding: 10 }} placeholder="Ghi chú nội bộ…"/><button className="action-button" disabled={busy || typeof recordDetail?.revision !== "string"} onClick={() => { const status = (document.getElementById("order-status") as HTMLSelectElement).value; const note = (document.getElementById("order-note") as HTMLTextAreaElement).value; if (status !== String(recordDetail?.status) && ["completed", "cancelled"].includes(status) && !window.confirm(`Xác nhận chuyển đơn sang trạng thái “${status}”?`)) return; void updateRecord({ status, note, expected_revision: recordDetail?.revision }); }}>Lưu thay đổi</button>{recordDetail?.source === "direct" && typeof recordDetail?.revision === "string" && <button className="quiet-button" type="button" disabled={busy} onClick={() => { if (dirtyRef.current && !window.confirm("Bạn có thay đổi chưa lưu. Mở trình sửa đơn và bỏ các thay đổi này?")) return; setEditingOrder(recordDetail); }}>Sửa đơn trực tiếp</button>}</div>}
@@ -553,6 +582,17 @@ function formatMoney(value: unknown, currency: unknown) {
   const code = typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? currency : "VND";
   try { return new Intl.NumberFormat("vi-VN", { style: "currency", currency: code, maximumFractionDigits: code === "VND" ? 0 : 2 }).format(numeric); }
   catch { return `${numeric.toLocaleString("vi-VN")} ${code}`; }
+}
+
+function normalizeOrderDetail(value: unknown): RecordRow {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const detail = value as RecordRow;
+  const items = detail.items;
+  if (Array.isArray(items)) return detail;
+  if (items && typeof items === "object") {
+    return { ...detail, items: Object.values(items).filter((item): item is RecordRow => Boolean(item) && typeof item === "object" && !Array.isArray(item)) };
+  }
+  return detail;
 }
 
 function formatDetailValue(key: string, value: unknown, record: RecordRow) {

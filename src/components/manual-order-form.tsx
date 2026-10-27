@@ -9,6 +9,7 @@ import { Search, Trash2, X } from "lucide-react";
 type RecordRow = Record<string, unknown>;
 
 type LineItem = {
+  kind: "catalog" | "custom";
   product_id: number;
   variation_id: number;
   name: string;
@@ -17,6 +18,8 @@ type LineItem = {
   unit_price: string;
   catalog_price: string;
   override_reason: string;
+  package_size_g?: string;
+  recipe?: string;
 };
 
 type FeeLine = { name: string; amount: string };
@@ -63,6 +66,7 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
   const [fulfillment, setFulfillment] = useState<Fulfillment>(String(order?.fulfillment ?? "") === "self" ? "self" : "courier");
   const [shippingFee, setShippingFee] = useState(String(order?.shipping_fee ?? ""));
   const [items, setItems] = useState<LineItem[]>(() => orderItems.map((item) => ({
+    kind: item.kind === "custom" ? "custom" : "catalog",
     product_id: Number(item.product_id ?? 0),
     variation_id: Number(item.variation_id ?? 0),
     name: String(item.name ?? "Sản phẩm"),
@@ -71,13 +75,15 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
     unit_price: String(item.unit_price ?? ""),
     catalog_price: String(item.unit_price ?? ""),
     override_reason: String(item.override_reason ?? ""),
+    package_size_g: String(item.package_size_g ?? "250"),
+    recipe: String(item.recipe ?? ""),
   })));
   const [couponText, setCouponText] = useState(Array.isArray(order?.coupon_codes) ? (order?.coupon_codes as unknown[]).map(String).join(", ") : "");
-  const [discountEnabled, setDiscountEnabled] = useState(false);
-  const [discountType, setDiscountType] = useState<"percent" | "fixed">("fixed");
-  const [discountValue, setDiscountValue] = useState("");
-  const [discountReason, setDiscountReason] = useState("");
-  const [feeLines, setFeeLines] = useState<FeeLine[]>([]);
+  const [discountEnabled, setDiscountEnabled] = useState(Boolean(order?.manual_discount));
+  const [discountType, setDiscountType] = useState<"percent" | "fixed">((order?.manual_discount as RecordRow | undefined)?.type === "percent" ? "percent" : "fixed");
+  const [discountValue, setDiscountValue] = useState(String((order?.manual_discount as RecordRow | undefined)?.value ?? ""));
+  const [discountReason, setDiscountReason] = useState(String((order?.manual_discount as RecordRow | undefined)?.reason ?? ""));
+  const [feeLines, setFeeLines] = useState<FeeLine[]>(Array.isArray(order?.fee_lines) ? (order.fee_lines as RecordRow[]).map((fee) => ({ name: String(fee.name ?? ""), amount: String(fee.amount ?? "") })) : []);
   const [note, setNote] = useState("");
 
   const [productSearch, setProductSearch] = useState("");
@@ -123,6 +129,7 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
   function addLine(product: RecordRow, variation?: RecordRow) {
     const price = String((variation?.price ?? variation?.regular_price ?? product.price ?? "") || "");
     setItems((current) => [...current, {
+      kind: "catalog",
       product_id: Number(product.id),
       variation_id: variation ? Number(variation.id) : 0,
       name: variation ? `${String(product.name)} — ${String(variation.name ?? variation.id)}` : String(product.name ?? "Sản phẩm"),
@@ -131,6 +138,13 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
       unit_price: price,
       catalog_price: price,
       override_reason: "",
+    }]);
+  }
+
+  function addCustomLine() {
+    setItems((current) => [...current, {
+      kind: "custom", product_id: 0, variation_id: 0, name: "Pha trộn tùy chỉnh", sku: "",
+      quantity: "1", unit_price: "", catalog_price: "", override_reason: "", package_size_g: "250", recipe: "",
     }]);
   }
 
@@ -163,7 +177,13 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
       },
       fulfillment,
       shipping_fee: shippingFee === "" ? 0 : Number(shippingFee),
-      items: items.map((item) => ({ product_id: item.product_id, variation_id: item.variation_id, quantity: Number(item.quantity), unit_price: item.unit_price === "" ? null : Number(item.unit_price), override_reason: item.override_reason })),
+      items: items.map((item) => item.kind === "custom" ? {
+        kind: "custom", name: item.name, package_size_g: Number(item.package_size_g), recipe: item.recipe ?? "",
+        quantity: Number(item.quantity), unit_price: item.unit_price === "" ? null : Number(item.unit_price),
+      } : {
+        kind: "catalog", product_id: item.product_id, variation_id: item.variation_id, quantity: Number(item.quantity),
+        unit_price: item.unit_price === "" ? null : Number(item.unit_price), override_reason: item.override_reason,
+      }),
       coupon_codes: couponText.split(",").map((code) => code.trim()).filter(Boolean),
       manual_discount: discountEnabled ? { enabled: true, type: discountType, value: Number(discountValue || 0), reason: discountReason } : null,
       fee_lines: feeLines.map((fee) => ({ name: fee.name, amount: Number(fee.amount || 0) })),
@@ -246,14 +266,20 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
         <button className="quiet-button" type="submit" disabled={searching}><Search size={15} aria-hidden="true" /> Tìm</button>
       </form>
       {productResults.length > 0 && <div className="card" style={{ padding: 8, display: "grid", gap: 4 }}>{productResults.map((product) => <button key={String(product.id)} type="button" className="quiet-button" style={{ justifyContent: "space-between", textAlign: "left" }} onClick={() => void chooseProduct(product)}><span>{String(product.name)} <small className="muted">SKU {String(product.sku || "—")} · {String(product.type)}</small></span><span className="muted">{currency(product.price)}</span></button>)}</div>}
+      <button className="quiet-button" type="button" onClick={addCustomLine}>+ Thêm sản phẩm tùy chỉnh</button>
       {pendingVariation && <div className="card" style={{ padding: 10, display: "grid", gap: 6 }}><strong>Chọn biến thể cho {String(pendingVariation.product.name)}</strong>{pendingVariation.variations.map((variation) => <div key={String(variation.id)} className="alert-row"><span>{String(variation.name ?? `#${variation.id}`)} <small className="muted">SKU {String(variation.sku || "—")}</small></span><span style={{ display: "flex", gap: 8, alignItems: "center" }}><span className="muted">{currency(variation.price ?? variation.regular_price)}</span><button className="quiet-button" type="button" onClick={() => { addLine(pendingVariation.product, variation); setPendingVariation(null); }}>Thêm</button></span></div>)}<button className="quiet-button" type="button" onClick={() => setPendingVariation(null)}>Đóng</button></div>}
       {items.length === 0 && <p className="muted">Chưa có sản phẩm. Tìm và thêm sản phẩm ở trên.</p>}
-      {items.map((item, index) => <div key={`${item.product_id}-${item.variation_id}-${index}`} className="alert-row" style={{ display: "grid", gap: 6 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span><strong>{item.name}</strong><small className="muted" style={{ display: "block" }}>SKU {item.sku || "—"} · Giá niêm yết {currency(item.catalog_price)}</small></span><button className="icon-button" type="button" aria-label={`Xóa ${item.name}`} onClick={() => setItems((current) => current.filter((_, position) => position !== index))}><Trash2 size={15} /></button></div>
+      {items.map((item, index) => <div key={`${item.kind}-${item.product_id}-${item.variation_id}-${index}`} className="alert-row" style={{ display: "grid", gap: 6 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span><strong>{item.kind === "custom" ? "Sản phẩm tùy chỉnh" : item.name}</strong>{item.kind === "catalog" && <small className="muted" style={{ display: "block" }}>SKU {item.sku || "—"} · Giá niêm yết {currency(item.catalog_price)}</small>}</span><button className="icon-button" type="button" aria-label={`Xóa ${item.name}`} onClick={() => setItems((current) => current.filter((_, position) => position !== index))}><Trash2 size={15} /></button></div>
+        {item.kind === "custom" && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 8 }}>
+          <label>Tên sản phẩm<input className="search-input" value={item.name} onChange={(e) => updateItem(index, "name", e.target.value)} maxLength={120} /></label>
+          <label>Khối lượng mỗi gói<select className="search-input" value={item.package_size_g} onChange={(e) => updateItem(index, "package_size_g", e.target.value)}><option value="250">250 g</option><option value="500">500 g</option><option value="1000">1 kg</option></select></label>
+          <label>Tỷ lệ pha (tùy chọn)<input className="search-input" value={item.recipe} onChange={(e) => updateItem(index, "recipe", e.target.value)} placeholder="VD: 60% Arabica, 40% Robusta" maxLength={500} /></label>
+        </div>}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8 }}>
-          <label>Số lượng<input className="search-input" inputMode="numeric" value={item.quantity} onChange={(e) => updateItem(index, "quantity", e.target.value)} /></label>
-          <label>Đơn giá<input className="search-input" inputMode="decimal" value={item.unit_price} onChange={(e) => updateItem(index, "unit_price", e.target.value)} /></label>
-          <label>Lý do sửa giá<input className="search-input" value={item.override_reason} onChange={(e) => updateItem(index, "override_reason", e.target.value)} /></label>
+          <label>{item.kind === "custom" ? "Số gói" : "Số lượng"}<input className="search-input" inputMode="numeric" value={item.quantity} onChange={(e) => updateItem(index, "quantity", e.target.value)} /></label>
+          <label>{item.kind === "custom" ? "Giá mỗi gói" : "Đơn giá"}<input className="search-input" inputMode="decimal" value={item.unit_price} onChange={(e) => updateItem(index, "unit_price", e.target.value)} /></label>
+          {item.kind === "catalog" && <label>Lý do sửa giá<input className="search-input" value={item.override_reason} onChange={(e) => updateItem(index, "override_reason", e.target.value)} /></label>}
         </div>
       </div>)}
     </fieldset>
