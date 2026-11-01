@@ -94,6 +94,8 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<RecordRow | null>(null);
+  const [quote, setQuote] = useState<RecordRow | null>(null);
+  const [estimating, setEstimating] = useState(false);
 
   // Edit mode: resolve the province id from the saved province name so the ward
   // picker can load and `_epic_vtp_province_id` is preserved on save. Create
@@ -167,6 +169,35 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
 
   function updateItem(index: number, key: keyof LineItem, value: string) {
     setItems((current) => current.map((item, position) => (position === index ? { ...item, [key]: value } : item)));
+  }
+
+  /**
+   * Asks the adapter for the ViettelPost fee of the current draft. The total
+   * already includes the fuel surcharge and VAT; staff see the components, the
+   * customer only ever sees the total.
+   */
+  async function estimateShipping() {
+    if (!provinceId) { setError("Chọn tỉnh/thành trước khi ước tính phí vận chuyển."); return; }
+    if (!address1.trim()) { setError("Nhập địa chỉ giao hàng trước khi ước tính phí vận chuyển."); return; }
+    if (!items.length) { setError("Thêm sản phẩm trước khi ước tính phí vận chuyển."); return; }
+    setEstimating(true); setError(""); setQuote(null);
+    try {
+      const response = await fetch("/api/dashboard/shipping/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer: { province_id: provinceId, province_name: provinceName, ward_name: wardName, address_1: address1, address_2: address2 },
+          items: items.map((item) => item.kind === "custom"
+            ? { kind: "custom", package_size_g: Number(item.package_size_g), quantity: Number(item.quantity), unit_price: item.unit_price === "" ? null : Number(item.unit_price) }
+            : { kind: "catalog", product_id: item.product_id, variation_id: item.variation_id, quantity: Number(item.quantity), unit_price: item.unit_price === "" ? null : Number(item.unit_price) }),
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Không ước tính được phí vận chuyển");
+      setQuote(payload as RecordRow);
+      if (Number(payload.total) > 0) setShippingFee(String(Math.round(Number(payload.total))));
+    } catch (e) { setError(e instanceof Error ? e.message : "Không ước tính được phí vận chuyển"); }
+    finally { setEstimating(false); }
   }
 
   function buildDraft() {
@@ -256,7 +287,18 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
         <label><input type="radio" name="fulfillment" checked={fulfillment === "courier"} onChange={() => setFulfillment("courier")} /> Giao qua đối tác (ViettelPost)</label>
         <label><input type="radio" name="fulfillment" checked={fulfillment === "self"} onChange={() => setFulfillment("self")} /> Nhân viên giao trực tiếp</label>
       </div>
-      <label>Phí vận chuyển thu khách<input className="search-input" inputMode="numeric" value={fulfillment === "self" ? "0" : shippingFee} disabled={fulfillment === "self"} onChange={(e) => setShippingFee(e.target.value)} /><small className="muted">Đối tác giao hàng sẽ được đặt sau ở trang Vận chuyển.</small></label>
+      <label>Phí vận chuyển thu khách
+        <div style={{ display: "flex", gap: 8 }}>
+          <input className="search-input" inputMode="numeric" value={fulfillment === "self" ? "0" : shippingFee} disabled={fulfillment === "self"} onChange={(e) => { setShippingFee(e.target.value); setQuote(null); }} />
+          <button className="quiet-button" type="button" disabled={estimating || fulfillment === "self"} onClick={() => void estimateShipping()}>{estimating ? "Đang tính…" : "Ước tính"}</button>
+        </div>
+        <small className="muted">Đối tác giao hàng sẽ được đặt sau ở trang Vận chuyển. Tổng phí đã gồm phụ phí xăng dầu và VAT.</small>
+        {quote && <small className="muted" style={{ display: "block", marginTop: 4 }}>
+          ViettelPost · {String(quote.service_name || quote.service || "")} · {Number(quote.weight_g || 0).toLocaleString("vi-VN")} g
+          {quote.itemized ? ` · Cước chính ${currency(quote.base)} + xăng dầu ${currency(quote.fuel)} + VAT ${currency(quote.vat)}` : " · chưa có chi tiết phụ phí"}
+          {" = "}<strong>{currency(quote.total)}</strong>
+        </small>}
+      </label>
     </fieldset>
 
     <fieldset className="detail-section" style={{ display: "grid", gap: 8 }}>

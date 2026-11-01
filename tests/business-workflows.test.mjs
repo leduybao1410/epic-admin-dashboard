@@ -75,7 +75,7 @@ test("manual direct order requires a named, phone-reachable customer with a stru
   });
   assert.equal(draft.fulfillment, "courier");
   assert.equal(draft.shipping_fee, 30000);
-  assert.deepEqual(draft.items[0], { product_id: 10, variation_id: 0, quantity: 2, unit_price: 120000, override_reason: "" });
+  assert.deepEqual(draft.items[0], { kind: "catalog", product_id: 10, variation_id: 0, quantity: 2, unit_price: 120000, override_reason: "" });
   assert.throws(() => validateManualOrderDraft({ customer: { first_name: "", last_name: "", phone: "0901234567", address_1: "12 Lê Lợi", province_name: "HN" }, items: [{ product_id: 1, quantity: 1 }] }), /name/i);
   assert.throws(() => validateManualOrderDraft({ customer: { first_name: "Lan", phone: "abc", address_1: "12 Lê Lợi", province_name: "HN" }, items: [{ product_id: 1, quantity: 1 }] }), /phone/i);
   assert.throws(() => validateManualOrderDraft({ customer: { first_name: "Lan", phone: "0901234567", address_1: "12 Lê Lợi", province_name: "" }, items: [{ product_id: 1, quantity: 1 }] }), /province/i);

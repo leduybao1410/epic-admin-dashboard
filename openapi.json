@@ -1173,6 +1173,61 @@
           }
         }
       }
+    },
+    "/shipping/quote": {
+      "post": {
+        "summary": "Estimate the ViettelPost fee for a direct-order draft",
+        "description": "Quotes the configured/cheapest ViettelPost service via getPriceAllNlp, then itemizes it via getPriceNlp. `total` is all-in (main freight + fuel surcharge + VAT); `itemized` is false when only the all-in quote was available. Cached for 5 minutes per route/parcel shape.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["customer", "items"],
+                "properties": {
+                  "customer": {
+                    "type": "object",
+                    "properties": {
+                      "province_id": { "type": "string" },
+                      "province_name": { "type": "string" },
+                      "ward_name": { "type": "string" },
+                      "address_1": { "type": "string" },
+                      "address_2": { "type": "string" }
+                    }
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "type": "string", "enum": ["catalog", "custom"] },
+                        "product_id": { "type": "integer" },
+                        "variation_id": { "type": "integer" },
+                        "package_size_g": { "type": "integer" },
+                        "quantity": { "type": "integer" },
+                        "unit_price": { "type": "number", "nullable": true }
+                      }
+                    }
+                  },
+                  "money_collection": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ service, service_name, weight_g, product_price, money_collection, itemized, base, fuel, vat, cod_fee, other_fee, total, services: [{ code, name, total }] }"
+          },
+          "400": {
+            "description": "Missing province, address, products or weight"
+          },
+          "503": {
+            "description": "ViettelPost shipping plugin unavailable or the courier quote failed"
+          }
+        }
+      }
     }
   }
 }

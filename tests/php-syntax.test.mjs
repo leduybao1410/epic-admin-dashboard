@@ -50,19 +50,34 @@ test("dashboard shipment search resolves an exact ViettelPost tracking code", { 
 
 test("dashboard shipment detail exposes the ViettelPost cost breakdown with a push-history backfill", { skip: !pluginAvailable }, () => {
   const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
-  assert.match(adapter, /'cost_breakdown' => self::shipment_cost_breakdown\( \$order \)/);
+  assert.match(adapter, /'cost_breakdown' => \$cost_breakdown/);
   assert.match(adapter, /private static function shipment_cost_breakdown\( \$order \)/);
   assert.match(adapter, /Epic_VTP_Client::get_push_history\( \$tracking \)/);
   assert.match(adapter, /Epic_VTP_Client::parse_cost_breakdown\( \$latest \)/);
+  assert.match(adapter, /'courier_base_fee' =>/);
+  assert.match(adapter, /'fuel_surcharge' =>/);
 
   const vieRoot = new URL("../../wordpress-plugins/epic-viettelpost-shipping/", import.meta.url);
   const client = fs.readFileSync(new URL("includes/class-vtp-client.php", vieRoot), "utf8");
   assert.match(client, /public static function get_push_history\( \$order_number \)/);
   assert.match(client, /public static function parse_cost_breakdown\( array \$data \)/);
   assert.match(client, /list-data-push-his\?orderNumber=/);
+  assert.match(client, /public static function get_price_detail\( \$args, \$service_code \)/);
+  assert.match(client, /\/v2\/order\/getPriceNlp/);
   const webhook = fs.readFileSync(new URL("includes/class-webhook.php", vieRoot), "utf8");
   assert.match(webhook, /META_COST_BREAKDOWN/);
   assert.match(webhook, /META_TRACKING_HISTORY/);
+  // The stored courier fee is the all-in total, never the main-freight component.
+  assert.match(webhook, /isset\( \$data\['MONEY_TOTAL'\] \)/);
+});
+
+test("dashboard quotes a direct-order shipping fee with the fuel and VAT breakdown", { skip: !pluginAvailable }, () => {
+  const adapter = fs.readFileSync(new URL("includes/class-epic-admin-dashboard.php", pluginRoot), "utf8");
+  assert.match(adapter, /register_rest_route\( self::NS, '\/shipping\/quote'/);
+  assert.match(adapter, /public static function shipping_quote\( \$request \)/);
+  assert.match(adapter, /Epic_VTP_Client::get_price_all_nlp\( \$args \)/);
+  assert.match(adapter, /Epic_VTP_Client::get_price_detail\( \$args, \$service \)/);
+  assert.match(adapter, /private static function shipping_quote_parcel\( array \$items \)/);
 });
 
 test("dashboard direct orders use HPOS-safe address setters and verify persistence", { skip: !pluginAvailable }, () => {
