@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.mjs",
-    "coverage": "c8 --check-coverage --all --include src/lib/session.js --include src/lib/security-policy.js --include src/lib/shipment-reconciliation.js --include src/lib/shipment-label.js --include src/lib/overview-query.js --include src/lib/business-workflows.js --lines 80 --functions 80 --branches 80 --reporter=text node --test tests/session.test.mjs tests/security-policy.test.mjs tests/shipment-reconciliation.test.mjs tests/shipment-label.test.mjs tests/overview-query.test.mjs tests/business-workflows.test.mjs",
+    "coverage": "c8 --check-coverage --all --include src/lib/session.js --include src/lib/security-policy.js --include src/lib/shipment-reconciliation.js --include src/lib/shipment-label.js --include src/lib/overview-query.js --include src/lib/business-workflows.js --include src/lib/faq-workflows.js --include src/lib/mail-campaigns.js --lines 80 --functions 80 --branches 80 --reporter=text node --test tests/session.test.mjs tests/security-policy.test.mjs tests/shipment-reconciliation.test.mjs tests/shipment-label.test.mjs tests/overview-query.test.mjs tests/business-workflows.test.mjs tests/mail-campaigns.test.mjs tests/faq-workflows.test.mjs",
     "test:calendar:browser": "npm run build && node tests/calendar.browser.mjs",
     "test:address:browser": "npm run build && node tests/address-select.browser.mjs",
     "test:security:browser": "node tests/security.browser.mjs"
@@ -25,6 +25,7 @@
     "react": "19.2.4",
     "react-day-picker": "^9.14.0",
     "react-dom": "19.2.4",
+    "read-excel-file": "^9.3.14",
     "server-only": "^0.0.1"
   },
   "devDependencies": {

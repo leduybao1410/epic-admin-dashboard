@@ -1228,6 +1228,205 @@
           }
         }
       }
+    },
+
+    "/faqs": {
+      "get": {
+        "summary": "List FAQ records with translation completeness",
+        "responses": {
+          "200": {
+            "description": "Paginated FAQ records and compile settings"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a draft FAQ (seven locales, one row per locale)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created draft FAQ"
+          }
+        }
+      }
+    },
+    "/faqs/{id}": {
+      "get": {
+        "summary": "Read one FAQ with all translations",
+        "responses": {
+          "200": {
+            "description": "FAQ record"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a draft or published FAQ using its revision",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated FAQ"
+          },
+          "409": {
+            "description": "Revision conflict"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a FAQ; published bundles rebuild immediately",
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          },
+          "409": {
+            "description": "Revision conflict"
+          }
+        }
+      }
+    },
+    "/faqs/{id}/publish": {
+      "post": {
+        "summary": "Publish a FAQ once all seven locales are translated",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Published FAQ and rebuilt bundles"
+          },
+          "400": {
+            "description": "Missing translations"
+          },
+          "409": {
+            "description": "Revision conflict"
+          }
+        }
+      }
+    },
+    "/faqs/{id}/unpublish": {
+      "post": {
+        "summary": "Return a published FAQ to draft and rebuild the bundles",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Unpublished FAQ and rebuilt bundles"
+          },
+          "409": {
+            "description": "Revision conflict"
+          }
+        }
+      }
+    },
+    "/faqs/reorder": {
+      "post": {
+        "summary": "Reorder the FAQs inside one group",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reordered and rebuilt bundles"
+          }
+        }
+      }
+    },
+    "/faqs/bundle": {
+      "get": {
+        "summary": "Preview the compiled context bundle the bot receives",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bundle payload, settings and truncation state"
+          }
+        }
+      }
+    },
+    "/faqs/rebuild": {
+      "post": {
+        "summary": "Recompile every locale bundle",
+        "responses": {
+          "200": {
+            "description": "Bundle summaries"
+          }
+        }
+      }
+    },
+    "/faqs/import-preview": {
+      "get": {
+        "summary": "Inspect the bundled seed without writing",
+        "responses": {
+          "200": {
+            "description": "Seed counts per group"
+          }
+        }
+      }
+    },
+    "/faqs/import": {
+      "post": {
+        "summary": "Import the bundled website FAQ seed",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Import counts"
+          }
+        }
+      }
     }
   }
 }
