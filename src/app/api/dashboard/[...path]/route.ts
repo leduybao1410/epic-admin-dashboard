@@ -54,9 +54,9 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   const faqCollection = path.length === 1 && resource === "faqs";
   const faqItem = path.length === 2 && resource === "faqs" && /^\d+$/.test(id ?? "");
   const faqAction = path.length === 3 && resource === "faqs" && /^\d+$/.test(id ?? "") && ["publish", "unpublish"].includes(action ?? "");
-  const faqMeta = path.length === 2 && resource === "faqs" && ["bundle", "rebuild", "import-preview", "import", "reorder"].includes(id ?? "");
+  const faqMeta = path.length === 2 && resource === "faqs" && ["bundle", "rebuild", "import-preview", "import", "reorder", "translate"].includes(id ?? "");
   const faqMetaRead = faqMeta && ["bundle", "import-preview"].includes(id ?? "");
-  const faqMetaWrite = faqMeta && ["rebuild", "import", "reorder"].includes(id ?? "");
+  const faqMetaWrite = faqMeta && ["rebuild", "import", "reorder", "translate"].includes(id ?? "");
   const mailCampaigns = resource === "mail-campaigns";
   const mailCampaignCollection = mailCampaigns && path.length === 1;
   const mailCampaignTemplates = mailCampaigns && path.length === 2 && id === "templates";

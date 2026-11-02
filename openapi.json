@@ -1427,6 +1427,45 @@
           }
         }
       }
+    },
+
+    "/faqs/translate": {
+      "post": {
+        "summary": "Translate a Vietnamese FAQ into the six other locales through n8n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "question",
+                  "answer"
+                ],
+                "properties": {
+                  "question": {
+                    "type": "string"
+                  },
+                  "answer": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Translations for en, ru, hi, zh, ko and ja"
+          },
+          "502": {
+            "description": "Translation service unavailable or incomplete"
+          },
+          "503": {
+            "description": "Translation webhook is not configured"
+          }
+        }
+      }
     }
   }
 }

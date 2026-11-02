@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   FAQ_GROUPS,
+  FAQ_TRANSLATE_TARGETS,
+  applyTranslations,
+  faqTranslationSource,
   FAQ_LOCALES,
   emptyFaqDraft,
   faqBundleSummary,
@@ -110,4 +113,41 @@ test("group URLs and display titles are safe fallbacks", () => {
   assert.equal(faqDisplayTitle({ id: 5 }), "FAQ #5");
   assert.equal(faqDisplayTitle({ id: 5, question: "  " , translations: { en: { question: "Hours?" } } }), "Hours?");
   assert.ok(FAQ_GROUPS.includes("assistant"));
+});
+
+test("automatic translation reads the Vietnamese source and fills empty locales", () => {
+  const draft = emptyFaqDraft();
+  draft.translations.vi = { question: "Giờ mở cửa?", answer: "8:00–17:00." };
+  assert.deepEqual(faqTranslationSource(draft), { question: "Giờ mở cửa?", answer: "8:00–17:00." });
+  assert.equal(faqTranslationSource(emptyFaqDraft()), null);
+
+  const translations = Object.fromEntries(FAQ_TRANSLATE_TARGETS.map((locale) => [locale, { question: `Q ${locale}`, answer: `A ${locale}` }]));
+  const result = applyTranslations(draft, translations);
+  assert.equal(result.applied.length, 6);
+  assert.deepEqual(result.skipped, []);
+  assert.equal(result.draft.translations.ja.question, "Q ja");
+  assert.equal(faqCompleteness(result.draft).missing.length, 0);
+});
+
+test("automatic translation keeps existing copy unless overwrite is explicit", () => {
+  const draft = emptyFaqDraft();
+  draft.translations.vi = { question: "Giờ mở cửa?", answer: "8:00–17:00." };
+  draft.translations.en = { question: "Opening hours?", answer: "8:00–17:00." };
+  const translations = Object.fromEntries(FAQ_TRANSLATE_TARGETS.map((locale) => [locale, { question: `Q ${locale}`, answer: `A ${locale}` }]));
+  const kept = applyTranslations(draft, translations);
+  assert.equal(kept.skipped.includes("en"), true);
+  assert.equal(kept.draft.translations.en.question, "Opening hours?");
+  const forced = applyTranslations(draft, translations, { overwrite: true });
+  assert.equal(forced.draft.translations.en.question, "Q en");
+});
+
+test("automatic translation drops malformed or oversized entries", () => {
+  const draft = emptyFaqDraft();
+  const result = applyTranslations(draft, {
+    en: { question: "Q".repeat(400), answer: "ok" },
+    ru: { question: "  ", answer: "only answer" },
+  });
+  assert.deepEqual(result.applied, []);
+  assert.equal(result.draft.translations.en.question, "");
+  assert.equal(result.draft.translations.en.answer, "");
 });

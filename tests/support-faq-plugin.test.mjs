@@ -30,7 +30,7 @@ test("support FAQ plugin parses and ships a valid seed", async () => {
     assert.ok(item.translations.en?.question && item.translations.en?.answer);
   }
   const complete = seed.items.filter((item) => seed.locales.every((locale) => item.translations[locale]?.question && item.translations[locale]?.answer));
-  assert.equal(complete.length, 30, "the contact group is intentionally missing five locales");
+  assert.equal(complete.length, 34, "every seed FAQ ships in all seven locales");
 });
 
 test("support FAQ plugin owns its schema, versioning and compile hooks", async () => {
@@ -50,6 +50,8 @@ test("support FAQ plugin owns its schema, versioning and compile hooks", async (
   assert.match(store, /self::write_translations\( \$id, \$translations \)/);
   assert.match(store, /read_only|sanitize_textarea_field/);
   assert.match(store, /sanitize_textarea_field/);
+  assert.match(store, /X-EPIC-Faq-Key/);
+  assert.match(store, /faq_translation_not_configured/);
   assert.match(store, /source = 'seed'/);
 });
 
@@ -66,11 +68,14 @@ test("support FAQ routes stay session-gated and the bundle is secret-gated", asy
   assert.match(rest, /'\/faqs\/bundle'/);
   assert.match(rest, /'\/faqs\/rebuild'/);
   assert.match(rest, /'\/faqs\/import'/);
+  assert.match(rest, /'\/faqs\/translate'/);
   assert.match(rest, /'\/faqs\/reorder'/);
   assert.match(rest, /'\/faq-context'/);
   assert.match(rest, /'if-none-match'/);
   assert.match(rest, /set_status\( 304 \)/);
   assert.match(rest, /Cache-Control', 'private, max-age=60'/);
+  assert.match(entry, /epic_support_faq_translate_url/);
+  assert.match(entry, /epic_support_faq_translate_secret/);
   assert.match(entry, /rest_api_init/);
   assert.match(entry, /register_activation_hook/);
   assert.match(entry, /plugins_loaded/);
