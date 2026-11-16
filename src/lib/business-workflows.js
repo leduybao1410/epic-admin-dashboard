@@ -103,6 +103,12 @@ export function validateManualOrderDraft(input = {}) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address or leave it blank.");
   if (!address1) throw new Error("Enter the street address.");
   if (!provinceName) throw new Error("Choose the province/city.");
+  let invoiceDetails = null;
+  if (input.invoice_details != null) {
+    const value = input.invoice_details;
+    invoiceDetails = { company: text(value.company), taxId: text(value.taxId), address: text(value.address), email: text(value.email) };
+    if (!invoiceDetails.company || !invoiceDetails.taxId || !invoiceDetails.address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invoiceDetails.email) || Object.values(invoiceDetails).some((field) => field.length > 500)) throw new Error("Enter complete, valid invoice details.");
+  }
   const fulfillment = DIRECT_FULFILLMENTS.has(input.fulfillment) ? input.fulfillment : "courier";
   let shippingFee = Number(input.shipping_fee ?? 0);
   if (!Number.isFinite(shippingFee) || shippingFee < 0 || shippingFee > 100000000) throw new Error("Shipping fee must be between 0 and 100,000,000.");
@@ -155,7 +161,7 @@ export function validateManualOrderDraft(input = {}) {
       province_id: Math.trunc(Number(customer.province_id ?? 0)) || 0, province_name: provinceName,
       ward_id: Math.trunc(Number(customer.ward_id ?? 0)) || 0, ward_name: text(customer.ward_name), postcode: text(customer.postcode),
     },
-    fulfillment, shipping_fee: shippingFee, items, coupon_codes: couponCodes,
+    invoice_details: invoiceDetails, fulfillment, shipping_fee: shippingFee, items, coupon_codes: couponCodes,
     manual_discount: manualDiscount, fee_lines: feeLines, note: text(input.note).slice(0, 4000),
   };
 }

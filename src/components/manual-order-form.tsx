@@ -84,6 +84,9 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
   const [discountValue, setDiscountValue] = useState(String((order?.manual_discount as RecordRow | undefined)?.value ?? ""));
   const [discountReason, setDiscountReason] = useState(String((order?.manual_discount as RecordRow | undefined)?.reason ?? ""));
   const [feeLines, setFeeLines] = useState<FeeLine[]>(Array.isArray(order?.fee_lines) ? (order.fee_lines as RecordRow[]).map((fee) => ({ name: String(fee.name ?? ""), amount: String(fee.amount ?? "") })) : []);
+  const invoiceRecord = (order?.invoice_details && typeof order.invoice_details === "object" ? order.invoice_details : {}) as RecordRow;
+  const [invoiceEnabled, setInvoiceEnabled] = useState(Boolean(order?.invoice_details));
+  const [invoiceDetails, setInvoiceDetails] = useState({ company: String(invoiceRecord.company ?? ""), taxId: String(invoiceRecord.taxId ?? ""), address: String(invoiceRecord.address ?? ""), email: String(invoiceRecord.email ?? "") });
   const [note, setNote] = useState("");
 
   const [productSearch, setProductSearch] = useState("");
@@ -218,6 +221,7 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
       coupon_codes: couponText.split(",").map((code) => code.trim()).filter(Boolean),
       manual_discount: discountEnabled ? { enabled: true, type: discountType, value: Number(discountValue || 0), reason: discountReason } : null,
       fee_lines: feeLines.map((fee) => ({ name: fee.name, amount: Number(fee.amount || 0) })),
+      invoice_details: invoiceEnabled ? invoiceDetails : null,
       note,
     });
     return {
@@ -237,7 +241,7 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
     } catch (e) { setError(e instanceof Error ? e.message : "Không xem trước được đơn hàng"); }
     finally { setBusy(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstName, lastName, phone, email, address1, address2, provinceId, provinceName, wardId, wardName, postcode, fulfillment, shippingFee, items, couponText, discountEnabled, discountType, discountValue, discountReason, feeLines, note, mode, order]);
+  }, [firstName, lastName, phone, email, address1, address2, provinceId, provinceName, wardId, wardName, postcode, fulfillment, shippingFee, items, couponText, discountEnabled, discountType, discountValue, discountReason, feeLines, note, mode, order, invoiceEnabled, invoiceDetails]);
 
   async function applyPreview() {
     if (typeof preview?.preview_token !== "string") return;
@@ -278,6 +282,14 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
         <label>Địa chỉ bổ sung<input className="search-input" value={address2} onChange={(e) => setAddress2(e.target.value)} /></label>
         <label>Mã bưu chính<input className="search-input" value={postcode} onChange={(e) => setPostcode(e.target.value)} /></label>
       </div>
+    </fieldset>
+
+    <fieldset className="detail-section" style={{ display: "grid", gap: 8 }}>
+      <legend>Thông tin xuất hóa đơn VAT</legend>
+      <label><input type="checkbox" checked={invoiceEnabled} onChange={(e) => { setInvoiceEnabled(e.target.checked); setPreview(null); }} /> Yêu cầu xuất hóa đơn doanh nghiệp</label>
+      {invoiceEnabled && ([
+        ["company", "Tên doanh nghiệp"], ["taxId", "Mã số thuế"], ["address", "Địa chỉ xuất hóa đơn"], ["email", "Email nhận hóa đơn"],
+      ] as const).map(([key, label]) => <label key={key}>{label} *<input className="search-input" type={key === "email" ? "email" : "text"} value={invoiceDetails[key]} onChange={(e) => { setInvoiceDetails((current) => ({ ...current, [key]: e.target.value })); setPreview(null); }} /></label>)}
     </fieldset>
 
     <fieldset className="detail-section" style={{ display: "grid", gap: 8 }}>
@@ -352,6 +364,7 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
     {preview && <section className="preview-panel" aria-label="Xem trước đơn hàng">
       <h4>{mode === "edit" ? "Đơn hàng sau khi sửa" : "Đơn hàng sẽ tạo"}</h4>
       {Array.isArray(preview.warnings) && preview.warnings.map((warning, index) => <p className="warning-box" role="note" key={index}>{String(warning)}</p>)}
+      {Boolean(preview.invoice_details) && <p>Hóa đơn VAT: {String((preview.invoice_details as RecordRow).company)} · {String((preview.invoice_details as RecordRow).taxId)} · {String((preview.invoice_details as RecordRow).address)} · {String((preview.invoice_details as RecordRow).email)}</p>}
       <div className="preview-diff">
         {[["Tạm tính", "subtotal"], ["Giảm giá mã", "coupon_discount"], ["Giảm giá thủ công", "manual_discount"], ["Phí vận chuyển", "shipping"], ["Phụ phí", "fees"], ["Tổng cộng", "total"]].map(([label, key]) => <div className="preview-change" key={key}><strong>{label}</strong><div style={{ gridColumn: "2 / -1" }}><span>{currency(totals[key], String(totals.currency ?? "VND"))}</span></div></div>)}
       </div>
