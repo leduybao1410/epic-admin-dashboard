@@ -285,14 +285,6 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
     </fieldset>
 
     <fieldset className="detail-section" style={{ display: "grid", gap: 8 }}>
-      <legend>Thông tin xuất hóa đơn VAT</legend>
-      <label><input type="checkbox" checked={invoiceEnabled} onChange={(e) => { setInvoiceEnabled(e.target.checked); setPreview(null); }} /> Yêu cầu xuất hóa đơn doanh nghiệp</label>
-      {invoiceEnabled && ([
-        ["company", "Tên doanh nghiệp"], ["taxId", "Mã số thuế"], ["address", "Địa chỉ xuất hóa đơn"], ["email", "Email nhận hóa đơn"],
-      ] as const).map(([key, label]) => <label key={key}>{label} *<input className="search-input" type={key === "email" ? "email" : "text"} value={invoiceDetails[key]} onChange={(e) => { setInvoiceDetails((current) => ({ ...current, [key]: e.target.value })); setPreview(null); }} /></label>)}
-    </fieldset>
-
-    <fieldset className="detail-section" style={{ display: "grid", gap: 8 }}>
       <legend>Thanh toán &amp; giao hàng</legend>
       <p className="muted" style={{ margin: 0 }}>Thanh toán khi nhận hàng (COD). Đơn không được xác nhận thanh toán từ dashboard.</p>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
@@ -354,6 +346,14 @@ export function ManualOrderForm({ mode, order, onSaved, onCancel, onError }: Man
       </div>)}
       <button className="quiet-button" type="button" onClick={() => setFeeLines((current) => [...current, { name: "", amount: "" }])}>+ Thêm phụ phí</button>
       <label>Ghi chú nội bộ<textarea className="search-input" style={{ minHeight: 70, padding: 10 }} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+    </fieldset>
+
+    <fieldset className="detail-section" style={{ display: "grid", gap: 8 }}>
+      <legend>Thông tin xuất hóa đơn VAT</legend>
+      <label><input type="checkbox" checked={invoiceEnabled} onChange={(e) => { setInvoiceEnabled(e.target.checked); setPreview(null); }} /> Yêu cầu xuất hóa đơn doanh nghiệp</label>
+      {invoiceEnabled && ([
+        ["company", "Tên doanh nghiệp"], ["taxId", "Mã số thuế"], ["address", "Địa chỉ xuất hóa đơn"], ["email", "Email nhận hóa đơn"],
+      ] as const).map(([key, label]) => <label key={key}>{label} *<input className="search-input" type={key === "email" ? "email" : "text"} value={invoiceDetails[key]} onChange={(e) => { setInvoiceDetails((current) => ({ ...current, [key]: e.target.value })); setPreview(null); }} /></label>)}
     </fieldset>
 
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
