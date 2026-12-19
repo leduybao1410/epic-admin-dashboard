@@ -11,6 +11,7 @@ export const modules = [
   { id: "content", label: "Nội dung", href: "/content", resource: "content" },
   { id: "marketing", label: "Tiếp thị", href: "/marketing", resource: "newsletter" },
   { id: "reviews", label: "Đánh giá", href: "/reviews", resource: "reviews" },
+  { id: "email", label: "Email", href: "/email", resource: "email" },
   { id: "finance", label: "Tài chính", href: "/finance", resource: "costs" },
   { id: "settings", label: "Cài đặt kinh doanh", href: "/settings", resource: "health" },
 ] as const;
