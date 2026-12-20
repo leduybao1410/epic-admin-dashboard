@@ -130,16 +130,38 @@
               "province_name"
             ],
             "properties": {
-              "first_name": { "type": "string" },
-              "last_name": { "type": "string" },
-              "phone": { "type": "string" },
-              "email": { "type": "string", "format": "email", "description": "Optional. Present links or creates a WooCommerce customer; absent keeps the order as a guest." },
-              "address_1": { "type": "string" },
-              "address_2": { "type": "string" },
-              "province_id": { "type": "integer" },
-              "province_name": { "type": "string" },
-              "ward_id": { "type": "integer" },
-              "postcode": { "type": "string" }
+              "first_name": {
+                "type": "string"
+              },
+              "last_name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "description": "Optional. Present links or creates a WooCommerce customer; absent keeps the order as a guest."
+              },
+              "address_1": {
+                "type": "string"
+              },
+              "address_2": {
+                "type": "string"
+              },
+              "province_id": {
+                "type": "integer"
+              },
+              "province_name": {
+                "type": "string"
+              },
+              "ward_id": {
+                "type": "integer"
+              },
+              "postcode": {
+                "type": "string"
+              }
             }
           },
           "fulfillment": {
@@ -164,21 +186,43 @@
                 "quantity"
               ],
               "properties": {
-                "product_id": { "type": "integer" },
-                "variation_id": { "type": "integer" },
-                "quantity": { "type": "integer", "minimum": 1, "maximum": 10000 },
-                "unit_price": { "type": ["number", "null"], "description": "Optional catalog-price override." },
-                "override_reason": { "type": "string", "maxLength": 500 }
+                "product_id": {
+                  "type": "integer"
+                },
+                "variation_id": {
+                  "type": "integer"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "unit_price": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "Optional catalog-price override."
+                },
+                "override_reason": {
+                  "type": "string",
+                  "maxLength": 500
+                }
               }
             }
           },
           "coupon_codes": {
             "type": "array",
             "maxItems": 10,
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           },
           "manual_discount": {
-            "type": ["object", "null"],
+            "type": [
+              "object",
+              "null"
+            ],
             "required": [
               "enabled",
               "type",
@@ -186,10 +230,24 @@
               "reason"
             ],
             "properties": {
-              "enabled": { "const": true },
-              "type": { "enum": ["percent", "fixed"] },
-              "value": { "type": "number", "minimum": 0 },
-              "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+              "enabled": {
+                "const": true
+              },
+              "type": {
+                "enum": [
+                  "percent",
+                  "fixed"
+                ]
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
             }
           },
           "fee_lines": {
@@ -197,14 +255,25 @@
             "maxItems": 20,
             "items": {
               "type": "object",
-              "required": ["name", "amount"],
+              "required": [
+                "name",
+                "amount"
+              ],
               "properties": {
-                "name": { "type": "string" },
-                "amount": { "type": "number", "minimum": 0 }
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 0
+                }
               }
             }
           },
-          "note": { "type": "string", "maxLength": 4000 }
+          "note": {
+            "type": "string",
+            "maxLength": 4000
+          }
         }
       },
       "RevisionUpdate": {
@@ -1184,16 +1253,29 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["customer", "items"],
+                "required": [
+                  "customer",
+                  "items"
+                ],
                 "properties": {
                   "customer": {
                     "type": "object",
                     "properties": {
-                      "province_id": { "type": "string" },
-                      "province_name": { "type": "string" },
-                      "ward_name": { "type": "string" },
-                      "address_1": { "type": "string" },
-                      "address_2": { "type": "string" }
+                      "province_id": {
+                        "type": "string"
+                      },
+                      "province_name": {
+                        "type": "string"
+                      },
+                      "ward_name": {
+                        "type": "string"
+                      },
+                      "address_1": {
+                        "type": "string"
+                      },
+                      "address_2": {
+                        "type": "string"
+                      }
                     }
                   },
                   "items": {
@@ -1201,16 +1283,35 @@
                     "items": {
                       "type": "object",
                       "properties": {
-                        "kind": { "type": "string", "enum": ["catalog", "custom"] },
-                        "product_id": { "type": "integer" },
-                        "variation_id": { "type": "integer" },
-                        "package_size_g": { "type": "integer" },
-                        "quantity": { "type": "integer" },
-                        "unit_price": { "type": "number", "nullable": true }
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "catalog",
+                            "custom"
+                          ]
+                        },
+                        "product_id": {
+                          "type": "integer"
+                        },
+                        "variation_id": {
+                          "type": "integer"
+                        },
+                        "package_size_g": {
+                          "type": "integer"
+                        },
+                        "quantity": {
+                          "type": "integer"
+                        },
+                        "unit_price": {
+                          "type": "number",
+                          "nullable": true
+                        }
                       }
                     }
                   },
-                  "money_collection": { "type": "integer" }
+                  "money_collection": {
+                    "type": "integer"
+                  }
                 }
               }
             }
@@ -1229,7 +1330,6 @@
         }
       }
     },
-
     "/faqs": {
       "get": {
         "summary": "List FAQ records with translation completeness",
@@ -1428,7 +1528,6 @@
         }
       }
     },
-
     "/faqs/translate": {
       "post": {
         "summary": "Translate a Vietnamese FAQ into the six other locales through n8n",
@@ -1463,6 +1562,48 @@
           },
           "503": {
             "description": "Translation webhook is not configured"
+          }
+        }
+      }
+    },
+    "/seo/state": {
+      "get": {
+        "summary": "Read SEO journal pipeline state, controls, evidence, blockers and durable publication receipts for Marketing → SEO",
+        "responses": {
+          "200": {
+            "description": "Controls, credential readiness (never keys), schedule, candidates, receipts and blockers"
+          }
+        }
+      }
+    },
+    "/seo/controls": {
+      "post": {
+        "summary": "Pause or hold the SEO journal pipeline with a required reason",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "hold": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated controls"
           }
         }
       }
